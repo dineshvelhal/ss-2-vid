@@ -1,0 +1,4 @@
+# Everything needed to run ss2vid and the demo app. Run from this folder: pip install -r requirements.txt
+# The library's own dependencies are listed in pyproject.toml.
+-e .[kokoro]
+-r demo-app/requirements.txt

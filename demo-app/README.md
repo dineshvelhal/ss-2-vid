@@ -16,7 +16,7 @@ From the repository root, once:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e ".[kokoro]" -r demo-app/requirements-dev.txt
+pip install -r requirements.txt
 ss2vid voices --download
 ```
 
@@ -34,7 +34,7 @@ you are working on. Edit Scenes and Generate work on the current project, which 
 The Project page (**Config file** tab) and the Generate page both show the project's config file exactly as saved. It is
 read-only there, and it still opens when the file has mistakes.
 
-Run the tests with `python -m pytest tests`.
+To run the tests, install `requirements-dev.txt`, then run `python -m pytest tests`.
 
 ## Layout
 

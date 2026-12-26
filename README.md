@@ -13,11 +13,13 @@ Developed and tested on Windows 11 with Python 3.12. It needs Python 3.11 or lat
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e ".[kokoro]"
+pip install -r requirements.txt
 ss2vid voices --download
 ```
 
-The last command downloads the voice model (about 350 MB, once) to `.cache/ss2vid` in your user folder. FFmpeg is
+This installs the library, the voice and the demo app. For the library alone, use `pip install -e ".[kokoro]"` instead.
+
+`ss2vid voices --download` downloads the voice model (about 350 MB, once) to `.cache/ss2vid` in your user folder. FFmpeg is
 included with the Python packages.
 
 Make the sample video:
@@ -135,7 +137,7 @@ See [demo-app/README.md](demo-app/README.md).
 ## Tests
 
 ```powershell
-pip install -e ".[dev]" -r demo-app/requirements-dev.txt
+pip install -r demo-app/requirements-dev.txt
 pytest
 cd demo-app; python -m pytest
 ```

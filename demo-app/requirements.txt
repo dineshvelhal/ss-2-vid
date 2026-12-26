@@ -1,2 +1,2 @@
-# The ss2vid library itself is installed from the repository root: pip install -e ".[kokoro]"
+# Only the app's own needs. To install the ss2vid library too, use requirements.txt in the repository root.
 streamlit == 1.68.0
