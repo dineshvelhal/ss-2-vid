@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 from PIL import Image
 
@@ -93,3 +96,22 @@ def test_works_on_a_project_built_in_python(path):
     project = Project([Scene(image=path.parent / "a.png", steps=[Step("Hi")])])
     project.set_effects(1, 1, ("zoom",), Box(1, 2, 30, 40))
     assert project.scenes[0].steps[0].effects == ("zoom",)
+
+
+def test_editing_works_after_the_library_was_reloaded(path):
+    """Streamlit re-imports changed modules while a session still holds a project made by the old ones."""
+    code = """
+import sys, ss2vid
+project = ss2vid.load(sys.argv[1])
+for name in [name for name in sys.modules if name.split(".")[0] == "ss2vid"]:
+    del sys.modules[name]
+import ss2vid
+project.set_effects(2, 1, ["zoom"], project.scenes[1].steps[0].focus)
+project.set_text(2, 1, "subtitle", "New")
+ss2vid.preview(project, 2, 1)
+project.save()
+"""
+    result = subprocess.run([sys.executable, "-c", code, str(path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    step = load(path).scenes[1].steps[0]
+    assert step.effects == ("zoom",) and step.subtitle.text == "New"

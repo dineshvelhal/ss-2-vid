@@ -9,7 +9,7 @@ import math
 import os
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -376,7 +376,8 @@ def _edit_source(source: _Source, scene: int, field: str, apply: Callable[[Scene
     apply(expected.scenes[scene - 1])
     try:
         text = edit(source.text)
-        if _Reader(folder).project(_yaml().load(text)) == expected:
+        # Compared as plain data: after a live reload, equal objects of the old and new classes would differ.
+        if asdict(_Reader(folder).project(_yaml().load(text))) == asdict(expected):
             return text
     except (YAMLError, AttributeError, IndexError, ValueError):
         pass  # YAML that can't be edited in place, such as text shared between steps
