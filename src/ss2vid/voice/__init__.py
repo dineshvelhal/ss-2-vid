@@ -90,11 +90,7 @@ def narrate(lines: Mapping[StepKey, str], voice: Voice, on_progress: Callable[[f
             partial = folder / f"{uuid.uuid4().hex}.part"
             try:
                 engine.synthesize(text, voice.name, voice.speed, partial)
-                try:
-                    partial.replace(path)
-                except PermissionError:
-                    if not path.exists():  # otherwise another render just made the same clip and is reading it
-                        raise
+                _keep_first(partial, path)
             finally:
                 partial.unlink(missing_ok=True)
         with wave.open(str(path), "rb") as w:
@@ -102,3 +98,17 @@ def narrate(lines: Mapping[StepKey, str], voice: Voice, on_progress: Callable[[f
         if on_progress:
             on_progress(done / len(lines))
     return clips
+
+
+def _keep_first(partial: Path, path: Path) -> None:
+    """Move a finished clip into place unless another render already made the same one.
+
+    Replacing it, even with an identical clip, would briefly stop that render from reading it on Windows.
+    """
+    try:
+        os.link(partial, path)  # unlike a rename, never replaces a file on any system
+    except FileExistsError:
+        pass
+    except OSError:  # a disk without hard links
+        if not path.exists():
+            partial.replace(path)

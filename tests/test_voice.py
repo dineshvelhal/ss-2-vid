@@ -65,14 +65,19 @@ def test_default_cache_is_in_the_home_folder(monkeypatch, tmp_path):
     assert cache_dir() == tmp_path / ".cache" / "ss2vid"
 
 
-def test_line_finished_by_another_render_is_reused(counting, monkeypatch):
-    """Windows refuses to replace a clip that another render just made and is reading."""
-    original = counting.synthesize
+def test_line_finished_by_another_render_is_kept(counting, monkeypatch):
+    """Two renders can make the same clip at once. The first one stays, untouched, while it is being read."""
+    original, held = counting.synthesize, []
 
     def synthesize(text, name, speed, out):
+        monkeypatch.setattr(counting, "synthesize", original)
+        other = narrate({(1, 1): text}, Voice("counting"))[(1, 1)]
+        held.append((other.path, other.path.stat().st_ino, open(other.path, "rb")))
         original(text, name, speed, out)
-        monkeypatch.setattr(type(out), "replace", lambda self, target: (target.write_bytes(self.read_bytes()),
-                                                                        (_ for _ in ()).throw(PermissionError()))[1])
 
     monkeypatch.setattr(counting, "synthesize", synthesize)
-    assert narrate({(1, 1): "one two three four five"}, Voice("counting"))[(1, 1)].length == pytest.approx(2, abs=0.01)
+    clip = narrate({(1, 1): "one two three four five"}, Voice("counting"))[(1, 1)]
+    path, identity, reader = held[0]
+    reader.close()
+    assert clip.path == path and path.stat().st_ino == identity
+    assert [p.suffix for p in path.parent.iterdir()] == [".wav"]

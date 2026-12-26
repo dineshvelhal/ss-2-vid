@@ -2,6 +2,7 @@ import os
 import re
 import sys
 import threading
+import traceback
 
 import pytest
 from media import probe
