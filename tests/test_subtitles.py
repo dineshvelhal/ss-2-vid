@@ -1,7 +1,7 @@
 import pytest
 
 from ss2vid.models import Box, Project, Scene, Step, Style, Subtitle
-from ss2vid.subtitles import Cue, build_cues, choose_position, load_font, panel_box, split_text, write_srt
+from ss2vid.subtitles import Cue, build_cues, choose_position, load_font, panel_box, split_text, step_parts, write_srt
 from ss2vid.timeline import build_timeline
 
 HD = (1920, 1080)
@@ -98,3 +98,9 @@ def test_srt_format_and_unicode(tmp_path):
     write_srt([Cue(0, 1.5, "Café 🎬", 1, 1), Cue(3661.0005, 3662.25, "x", 1, 2)], path)
     assert path.read_bytes().decode("utf-8") == ("1\n00:00:00,000 --> 00:00:01,500\nCafé 🎬\n\n"
                                                  "2\n01:01:01,000 --> 01:01:02,250\nx\n\n")
+
+
+def test_panel_leaves_room_for_the_widest_logo(font):
+    step = Step("m" * 400)
+    widest = max(panel_box(p, font, HD, "bottom").w for p in step_parts(step, font, HD))
+    assert (1920 - widest) / 2 >= 1920 * 0.08 + 32

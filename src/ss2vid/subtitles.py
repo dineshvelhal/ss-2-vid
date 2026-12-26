@@ -45,7 +45,8 @@ def subtitle_text(step: Step) -> str | None:
 
 def step_parts(step: Step, font: ImageFont.FreeTypeFont, size: tuple[int, int]) -> list[str]:
     text = subtitle_text(step)
-    return split_text(text, font, size[0] * MAX_WIDTH) if text else []
+    width = size[0] * MAX_WIDTH - 2 * PADDING * size[1] / 1080  # the panel, not the text, is MAX_WIDTH wide
+    return split_text(text, font, width) if text else []
 
 
 def split_text(text: str, font: ImageFont.FreeTypeFont, max_width: float) -> list[str]:
