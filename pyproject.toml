@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ss2vid"
+version = "0.1.0"
+description = "Turn screenshots and a config file into a narrated product demo video."
+requires-python = ">=3.11"
+dependencies = ["pillow>=10.1", "numpy", "ruamel.yaml", "imageio-ffmpeg"]
+
+[project.optional-dependencies]
+kokoro = ["kokoro-onnx"]
+dev = ["pytest"]
+
+[project.scripts]
+ss2vid = "ss2vid.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ss2vid = ["assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
