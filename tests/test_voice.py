@@ -1,7 +1,7 @@
 import pytest
 
 from ss2vid.models import RenderCancelled, Voice, VoiceError
-from ss2vid.voice import get_engine, narrate
+from ss2vid.voice import cache_dir, get_engine, narrate
 
 
 def test_silent_length_matches_estimate():
@@ -56,3 +56,10 @@ def test_missing_package_names_the_fix(monkeypatch):
 def test_unknown_engine():
     with pytest.raises(VoiceError, match="kokoro, silent"):
         get_engine("nope")
+
+
+def test_default_cache_is_in_the_home_folder(monkeypatch, tmp_path):
+    monkeypatch.delenv("SS2VID_CACHE")
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+    assert cache_dir() == tmp_path / ".cache" / "ss2vid"

@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sys
 import uuid
 import wave
 from collections.abc import Callable, Mapping
@@ -61,8 +60,6 @@ def get_engine(name: str) -> VoiceEngine:
 def cache_dir() -> Path:
     if folder := os.environ.get("SS2VID_CACHE"):
         return Path(folder)
-    if sys.platform == "win32":
-        return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "ss2vid"
     return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "ss2vid"
 
 
