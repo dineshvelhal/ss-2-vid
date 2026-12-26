@@ -27,6 +27,7 @@ streamlit run app.py          # or .\run.ps1 (port 8000)
 ```
 
 Projects are the folders in `examples/` that hold a config file. Set `SS2VID_PROJECTS` to use another folder.
+Git ignores every project there except the sample, `demo-video`, so your own projects stay on your computer.
 
 On the Project page, **New project** makes one from a name and your screenshots, and **Switch project** changes which one
 you are working on. Edit Scenes and Generate work on the current project, which the sidebar always shows.

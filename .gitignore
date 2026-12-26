@@ -8,3 +8,7 @@ preview/
 demo-app/.streamlit/secrets.toml
 .superpowers/
 .idea/
+
+# Projects made in the demo app stay on this computer. Only the sample is versioned.
+/examples/*
+!/examples/demo-video/
