@@ -3,14 +3,14 @@ import logging
 import ss2vid
 import streamlit as st
 
-from lib.icons import CANCEL_ICON, EDIT_TEXT_ICON, REFRESH_ICON, SAVE_ICON
+from lib.icons import CANCEL_ICON, EDIT_SCENES_ICON, REFRESH_ICON, SAVE_ICON
 from lib.projects import (current_project, fingerprint, focus_text, load_or_explain, parse_focus, scene_name, select_project,
                           show_issues, small)
 from lib.st_lib import page_header, show_error, show_warning, toast_success
 
-LOG = logging.getLogger("edit_text_page")
+LOG = logging.getLogger("edit_scenes_page")
 
-page_header("Edit text", EDIT_TEXT_ICON, "Change titles, narration, subtitles and effects. Nothing is written until you save.")
+page_header("Edit Scenes", EDIT_SCENES_ICON, "Change titles, narration, subtitles and effects. Nothing is written until you save.")
 
 # st.session_state["edit"]: the project being edited, kept until it is saved, reloaded or discarded.
 #   name, config, project, files (fingerprint when loaded), dirty, version (makes new fields after a reload)
@@ -28,7 +28,7 @@ edit = st.session_state.get("edit")
 if edit and edit["config"] != entry.config and edit["dirty"]:
     show_warning(f"{edit['name']} has unsaved changes.")
     with st.container(horizontal=True):
-        st.button("Keep editing", key="keep_editing", type="primary", icon=EDIT_TEXT_ICON,
+        st.button("Keep editing", key="keep_editing", type="primary", icon=EDIT_SCENES_ICON,
                   on_click=select_project, args=(edit["name"],))
         st.button("Discard changes", key="discard", icon=CANCEL_ICON, on_click=forget_edits)
     st.stop()

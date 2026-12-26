@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGES = [
     "app_pages/home/home_page.py",
     "app_pages/video/project_page.py",
-    "app_pages/video/edit_text_page.py",
+    "app_pages/video/edit_scenes_page.py",
     "app_pages/video/generate_page.py",
 ]
 

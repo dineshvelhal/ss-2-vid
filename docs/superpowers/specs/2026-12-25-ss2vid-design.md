@@ -227,18 +227,18 @@ Created with the `new-project` generator in `streamlit-base`, using `--no-git`, 
 
 | Page | Contents |
 |---|---|
-| **Project** | Switch project, and New project (a name and screenshots make a folder with a starter config). Scenes in order, with a still for each step showing its focus area and effects, plus voice, logo and style settings and any errors or warnings. Scenes are read-only here. A second tab shows the config file as saved, read-only, even when it has mistakes. |
-| **Edit text** | Title, tagline, narration and subtitle text for each scene and step, plus the effects and focus area of screenshot steps (typed or pasted, no drawing). The still is redrawn after an edit. Save writes to the config file. |
+| **Project** | Switch project, and New project (a name and screenshots make a folder with a starter config). Scenes in order, each in a section that starts collapsed, with a still for each step showing its focus area and effects, plus voice, logo and style settings and any errors or warnings. Scenes are read-only here. A second tab shows the config file as saved, read-only, even when it has mistakes. |
+| **Edit Scenes** | Title, tagline, narration and subtitle text for each scene and step, plus the effects and focus area of screenshot steps (typed or pasted, no drawing). The still is redrawn after an edit. Save writes to the config file. |
 | **Generate** | The config file as saved (closed, or open when it has errors), one button, a progress bar and Cancel. Then the finished video to play, and downloads for the MP4 and SRT. |
 
-- Projects are the folders under `examples/`; the location is one setting. New projects are made on the Project page, or by placing a folder there. The sidebar shows the current project, which Edit text and Generate work on.
+- Projects are the folders under `examples/`; the location is one setting. New projects are made on the Project page, or by placing a folder there. The sidebar shows the current project, which Edit Scenes and Generate work on.
 - No login or roles: it is a demo. The app therefore listens on this computer only.
 - Rendering runs in the background, one render at a time. Leaving the page doesn't stop it, and returning shows its progress. Restarting the app does stop it.
 - The app calls only the public library interface in section 10.
 
 ## 14. The sample video
 
-The sample video is a walkthrough of the app: a title card, Project, Edit text, Generate and a closing card, with several steps on at least one screen.
+The sample video is a walkthrough of the app: a title card, Project, Edit Scenes, Generate and a closing card, with several steps on at least one screen.
 
 - **It needs two passes,** because the app must display a project before it can be photographed. First make a small starter project from the app's Home page. Then photograph the app showing it, and build the final sample from those screenshots.
 - Screenshots are taken by hand in a 1920x1080 browser window at 2x scaling, giving 3840x2160 images.

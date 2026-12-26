@@ -45,7 +45,7 @@ def progress() -> None:
 
 
 if has_unsaved_edits(entry.config):
-    show_warning("You have unsaved changes on the Edit text page. The video uses the saved text.")
+    show_warning("You have unsaved changes on the Edit Scenes page. The video uses the saved version.")
 
 with st.expander(f"Config file: {entry.config.name}", expanded=broken):
     show_config(entry.config)

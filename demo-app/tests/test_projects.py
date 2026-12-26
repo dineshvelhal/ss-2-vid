@@ -153,3 +153,17 @@ scenes:
     project.set_effects(2, 1, ["zoom"], ss2vid.Box(10, 20, 900, 500))
     project.save()
     assert ss2vid.load(entry.config) == project
+
+
+def test_scenes_start_collapsed(projects):
+    projects()
+    at = open_page(PROJECT_PAGE)
+    assert [e.label for e in at.expander] == ["Scene 1: Title card", "Scene 2: a.png"]
+    assert not any(e.proto.expanded for e in at.expander)
+    assert [len(e.get("image")) for e in at.expander] == [1, 2]
+
+
+def test_menu_calls_the_page_edit_scenes(projects):
+    projects()
+    at = open_page(EDIT_PAGE)
+    assert not at.exception and "Edit Scenes" in at.subheader[0].value

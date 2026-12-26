@@ -10,7 +10,7 @@ CHAT_ICON = ":material/chat:"
 
 # Video
 PROJECT_ICON = ":material/movie:"
-EDIT_TEXT_ICON = ":material/edit_note:"
+EDIT_SCENES_ICON = ":material/edit_note:"
 GENERATE_ICON = ":material/play_circle:"
 
 # Messages

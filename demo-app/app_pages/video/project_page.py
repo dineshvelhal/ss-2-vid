@@ -5,7 +5,7 @@ import streamlit as st
 from lib.icons import PROJECT_ICON
 from lib.projects import (cached_issues, cached_still, fingerprint, has_unsaved_edits, load_or_explain,
                           project_switcher, scene_name, show_config, show_issues)
-from lib.st_lib import h5, page_header, show_warning
+from lib.st_lib import page_header, show_warning
 
 LOG = logging.getLogger("project_page")
 
@@ -25,7 +25,7 @@ scenes_tab, config_tab = st.tabs(["Scenes", "Config file"])
 
 with config_tab:
     if has_unsaved_edits(entry.config):
-        show_warning("You have unsaved changes on the Edit text page. This is the saved file, without them.")
+        show_warning("You have unsaved changes on the Edit Scenes page. This is the saved file, without them.")
     show_config(entry.config)
 
 with scenes_tab:
@@ -43,8 +43,7 @@ with scenes_tab:
             f"**Colours** accent `{style.accent}`, background `{style.background}`, text `{style.text}`")
 
     for number, scene in enumerate(project.scenes, start=1):
-        with st.container(border=True):
-            h5(f"Scene {number}: {scene_name(scene)}")
+        with st.expander(f"Scene {number}: {scene_name(scene)}"):
             for n, step in enumerate(scene.steps, start=1):
                 picture, details = st.columns([3, 2])
                 with picture:

@@ -29,7 +29,7 @@ streamlit run app.py          # or .\run.ps1 (port 8000)
 Projects are the folders in `examples/` that hold a config file. Set `SS2VID_PROJECTS` to use another folder.
 
 On the Project page, **New project** makes one from a name and your screenshots, and **Switch project** changes which one
-you are working on. Edit text and Generate work on the current project, which the sidebar always shows.
+you are working on. Edit Scenes and Generate work on the current project, which the sidebar always shows.
 
 The Project page (**Config file** tab) and the Generate page both show the project's config file exactly as saved. It is
 read-only there, and it still opens when the file has mistakes.
@@ -42,7 +42,7 @@ Run the tests with `python -m pytest tests`.
 app.py                  entry point: logging, page config, logo, sidebar, navigation
 app_pages/menu.py       page registry and menu
 app_pages/home/         home page
-app_pages/video/        Project, Edit text and Generate
+app_pages/video/        Project, Edit Scenes and Generate
 lib/settings.py         app name, version, logo paths, workspace and projects folder
 lib/st_lib.py           page setup, sidebar, show_info/warning/error/success, page_header, confirm_dialog
 lib/projects.py         finds, chooses and creates projects, and draws their stills

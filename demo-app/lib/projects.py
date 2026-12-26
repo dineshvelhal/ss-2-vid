@@ -102,7 +102,7 @@ def new_project_dialog() -> None:
             show_error(str(e))
             return
         select_project(entry.name)
-        toast_success(f"Created {entry.name}. Add narration on the Edit text page.")
+        toast_success(f"Created {entry.name}. Add narration on the Edit Scenes page.")
         st.rerun()
 
 
@@ -176,7 +176,7 @@ def show_config(config: Path) -> None:
 
 
 def has_unsaved_edits(config: Path) -> bool:
-    """Whether the Edit text page holds changes to this project that aren't in its file yet."""
+    """Whether the Edit Scenes page holds changes to this project that aren't in its file yet."""
     edit = st.session_state.get("edit")
     return bool(edit and edit["dirty"] and edit["config"] == config)
 
