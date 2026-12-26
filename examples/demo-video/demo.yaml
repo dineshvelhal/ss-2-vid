@@ -1,3 +1,4 @@
+# The sample video: a walkthrough of demo-app, made with ss2vid itself.
 output: demo.mp4
 voice: { engine: kokoro, name: af_heart }
 logo: { image: logo.png, corner: bottom-right }
@@ -5,15 +6,48 @@ logo: { image: logo.png, corner: bottom-right }
 scenes:
   - title: "ss2vid"
     tagline: "Screenshots in, demo video out"
-    say: "This is ss2vid. It turns screenshots into narrated demo videos."
+    say: "Meet S S 2 vid. It turns screenshots into narrated demo videos, just like this one."
+    subtitle: { text: "Meet ss2vid. It turns screenshots into narrated demo videos, just like this one." }
 
   - image: 01-home.png
     steps:
-      - say: "Everything runs on your own computer."
+      - say: "Everything runs on your own computer, so your screenshots and words stay private."
         focus: [712, 386, 2978, 294]
         effect: highlight
       - say: "There are three steps, from project to finished video."
         focus: [712, 718, 2978, 226]
+        effect: highlight
+
+  - image: 02-project.png
+    steps:
+      - say: "The Project page shows every scene in order, exactly as it will look."
+        focus: [742, 942, 1736, 976]
+        effect: [zoom, highlight]
+      - say: "The voice, logo and colors come from one config file."
+        focus: [712, 544, 1500, 252]
         effect: [zoom, highlight]
 
-  - title: "Try it with your own screenshots"
+  - image: 03-edit.png
+    steps:
+      - say: "Need to change a line? Just type the new narration."
+        focus: [712, 980, 1176, 280]
+        effect: [blur, highlight]
+      - say: "The preview updates at once, and nothing is written until you save."
+        focus: [1918, 701, 1772, 996]
+        effect: [zoom]
+
+  - image: 04-generate.png
+    steps:
+      - say: "Then click once to generate the video."
+        focus: [690, 530, 1100, 240]
+        effect: [zoom, highlight]
+      - say: "Watch it right here, with the subtitles already in place."
+        focus: [712, 893, 1920, 1080]
+        effect: highlight
+      - say: "Or download the video and its subtitle file."
+        focus: [690, 780, 700, 92]
+        effect: [zoom, highlight]
+
+  - title: "Your turn"
+    tagline: "Take a few screenshots and run ss2vid"
+    say: "Take a few screenshots, and make your own."

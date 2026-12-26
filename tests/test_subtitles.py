@@ -104,3 +104,9 @@ def test_panel_leaves_room_for_the_widest_logo(font):
     step = Step("m" * 400)
     widest = max(panel_box(p, font, HD, "bottom").w for p in step_parts(step, font, HD))
     assert (1920 - widest) / 2 >= 1920 * 0.08 + 32
+
+
+def test_two_lines_are_balanced(font):
+    (part,) = split_text("Everything runs on your own computer, so your screenshots and words stay private.", font, 1488)
+    first, second = part.split("\n")
+    assert min(font.getlength(first), font.getlength(second)) > 0.7 * max(font.getlength(first), font.getlength(second))

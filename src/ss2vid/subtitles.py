@@ -68,7 +68,20 @@ def split_text(text: str, font: ImageFont.FreeTypeFont, max_width: float) -> lis
         line = word
     if line:
         lines.append(line)
-    return ["\n".join(lines[n:n + 2]) for n in range(0, len(lines), 2)]
+    plain = " ".join(text.split())
+    return ["\n".join(_balance(lines[n:n + 2], plain, font, max_width)) for n in range(0, len(lines), 2)]
+
+
+def _balance(lines: list[str], text: str, font: ImageFont.FreeTypeFont, max_width: float) -> list[str]:
+    """Move words so that two lines have similar lengths, instead of leaving one word on its own."""
+    joined = " ".join(lines)
+    if len(lines) < 2 or joined not in text:  # the lines are pieces of one long word
+        return lines
+    words = joined.split()
+    breaks = [(" ".join(words[:n]), " ".join(words[n:])) for n in range(1, len(words))]
+    widths = {pair: (font.getlength(pair[0]), font.getlength(pair[1])) for pair in breaks}
+    fitting = [pair for pair in breaks if max(widths[pair]) <= max_width]
+    return list(min(fitting, key=lambda pair: abs(widths[pair][0] - widths[pair][1])))
 
 
 def build_cues(project: Project, timeline: Timeline) -> list[Cue]:
