@@ -1,0 +1,116 @@
+import logging
+
+import ss2vid
+import streamlit as st
+
+from lib.icons import CANCEL_ICON, EDIT_TEXT_ICON, REFRESH_ICON, SAVE_ICON
+from lib.projects import fingerprint, load_or_explain, project_picker, scene_name, show_issues, small
+from lib.st_lib import page_header, show_error, show_warning, toast_success
+from lib.user_lib import current_user_is_guest, get_current_user_name
+
+LOG = logging.getLogger("edit_text_page")
+
+page_header("Edit text", EDIT_TEXT_ICON, "Change titles, narration and subtitles. Nothing is written until you save.")
+if current_user_is_guest():  # the page isn't in the guest menu either
+    show_error("Guests can't edit projects.")
+    st.stop()
+
+# st.session_state["edit"]: the project being edited, kept until it is saved, reloaded or discarded.
+#   name, config, project, files (fingerprint when loaded), dirty, version (makes new fields after a reload)
+
+
+def forget_edits() -> None:
+    st.session_state.pop("edit", None)
+
+
+def keep_editing(name: str) -> None:
+    st.session_state["project"] = name
+
+
+entry = project_picker()
+if entry is None:
+    st.stop()
+
+edit = st.session_state.get("edit")
+if edit and edit["config"] != entry.config and edit["dirty"]:
+    show_warning(f"{edit['name']} has unsaved changes.")
+    with st.container(horizontal=True):
+        st.button("Keep editing", key="keep_editing", type="primary", icon=EDIT_TEXT_ICON,
+                  on_click=keep_editing, args=(edit["name"],))
+        st.button("Discard changes", key="discard", icon=CANCEL_ICON, on_click=forget_edits)
+    st.stop()
+
+if (edit is None or edit["config"] != entry.config
+        or (not edit["dirty"] and edit["files"] != fingerprint(entry.config, edit["project"]))):
+    loaded = load_or_explain(entry.config)
+    if loaded is None:
+        forget_edits()
+        st.stop()
+    version = st.session_state["edit_version"] = st.session_state.get("edit_version", 0) + 1
+    edit = st.session_state["edit"] = {"name": entry.name, "config": entry.config, "project": loaded, "dirty": False,
+                                       "files": fingerprint(entry.config, loaded), "version": version}
+project = edit["project"]
+
+steps = {(i, j): f"Scene {i}, step {j}: {scene_name(scene)}" if len(scene.steps) > 1
+         else f"Scene {i}: {scene_name(scene)}"
+         for i, scene in enumerate(project.scenes, start=1) for j in range(1, len(scene.steps) + 1)}
+if st.session_state.get("edit_step") not in steps:
+    st.session_state.pop("edit_step", None)
+scene_number, step_number = st.selectbox("Scene and step", list(steps), format_func=steps.get, key="edit_step",
+                                         persist_state="session")
+scene = project.scenes[scene_number - 1]
+step = scene.steps[step_number - 1]
+invalid = False
+
+
+def text_field(label: str, name: str, current: str | None, long: bool = False, **options) -> None:
+    """A field that puts its text into the loaded project as soon as it changes."""
+    global invalid
+    key = f"edit-{edit['version']}-{scene_number}-{step_number}-{name}"
+    st.session_state.setdefault(key, current or "")
+    value = (st.text_area if long else st.text_input)(label, key=key, **options)
+    if value.strip() == (current or ""):
+        return
+    try:
+        project.set_text(scene_number, step_number, name, value)
+        edit["dirty"] = True
+    except ValueError as e:
+        show_error(str(e))
+        invalid = True
+
+
+fields, picture = st.columns([2, 3])
+with fields:
+    if scene.title is not None:
+        text_field("Title", "title", scene.title)
+        text_field("Tagline", "tagline", scene.tagline)
+    text_field("Narration", "say", step.say, long=True)
+    text_field("Subtitle", "subtitle", step.subtitle.text, long=True,
+               placeholder=(step.say or "") if step.subtitle.visible else "Hidden. Type here to show a subtitle.",
+               help="Leave empty to show the narration.")
+    with st.container(horizontal=True):
+        save_clicked = st.button("Save", key="save", type="primary", icon=SAVE_ICON,
+                                 disabled=invalid or not edit["dirty"])
+        st.button("Reload from file", key="reload", icon=REFRESH_ICON, on_click=forget_edits,
+                  help="Drop unsaved changes and read the config file again.")
+    if save_clicked:
+        try:
+            project.save()
+        except (ss2vid.ConfigChangedError, OSError) as e:
+            show_error(str(e))
+        else:
+            edit["dirty"], edit["files"] = False, fingerprint(entry.config, project)
+            LOG.info(f"User '{get_current_user_name()}' saved {entry.config}")
+            toast_success("Saved. Generate the video again to use the new text.")
+            st.rerun()
+    elif edit["dirty"]:
+        st.caption("You have unsaved changes.")
+
+with picture:
+    with st.skeleton(height=300):
+        try:
+            still = small(ss2vid.preview(project, scene_number, step_number))
+        except ss2vid.ConfigError as e:
+            show_issues(e.issues)
+        else:
+            st.image(still, width="stretch", alt=f"Preview of {steps[scene_number, step_number]}")

@@ -1,0 +1,103 @@
+import pytest
+from video_helpers import EDIT_PAGE, PROJECT_PAGE, open_page, projects  # noqa: F401
+
+
+def field(at, label):
+    return next(w for w in [*at.text_input, *at.text_area] if w.label == label)
+
+
+def choose(at, scene, step):
+    return at.selectbox(key="edit_step").set_value((scene, step)).run()
+
+
+def image(at):
+    return at.get("image")[0].proto.imgs[0].url
+
+
+def test_edit_and_save_writes_the_file(projects):
+    config = projects()
+    at = choose(open_page(EDIT_PAGE), 2, 1)
+    field(at, "Narration").set_value("Changed – “line”").run()
+    at.button(key="save").click().run()
+    assert not at.exception
+    text = config.read_text(encoding="utf-8")
+    assert "Changed – “line”" in text and "# my notes" in text and "Second line" in text
+    assert at.button(key="save").disabled
+
+
+def test_unsaved_edit_redraws_still_without_writing(projects):
+    config = projects()
+    at = choose(open_page(EDIT_PAGE), 2, 1)
+    before, saved = image(at), config.read_bytes()
+    field(at, "Narration").set_value("Something else").run()
+    assert image(at) != before and config.read_bytes() == saved
+    assert not at.button(key="save").disabled
+
+
+def test_edits_to_several_steps_are_saved_together(projects):
+    config = projects()
+    at = open_page(EDIT_PAGE)
+    field(at, "Title").set_value("New title").run()
+    choose(at, 2, 2)
+    field(at, "Subtitle").set_value("Shown text").run()
+    choose(at, 1, 1)
+    assert field(at, "Title").value == "New title"
+    at.button(key="save").click().run()
+    text = config.read_text(encoding="utf-8")
+    assert "New title" in text and "Shown text" in text
+
+
+def test_outside_change_is_not_overwritten(projects):
+    config = projects()
+    at = open_page(EDIT_PAGE)
+    field(at, "Title").set_value("Mine").run()
+    config.write_text(config.read_text(encoding="utf-8").replace("Hello", "Theirs"), encoding="utf-8")
+    at.button(key="save").click().run()
+    assert at.error and "Theirs" in config.read_text(encoding="utf-8")
+    at.button(key="reload").click().run()
+    assert field(at, "Title").value == "Theirs"
+
+
+def test_outside_change_is_picked_up_when_nothing_is_unsaved(projects):
+    config = projects()
+    at = open_page(EDIT_PAGE)
+    config.write_text(config.read_text(encoding="utf-8").replace("Hello", "Theirs"), encoding="utf-8")
+    at.run()
+    assert field(at, "Title").value == "Theirs"
+
+
+def test_blank_title_is_rejected(projects):
+    config = projects()
+    saved = config.read_bytes()
+    at = open_page(EDIT_PAGE)
+    field(at, "Title").set_value("  ").run()
+    assert at.error and at.button(key="save").disabled and config.read_bytes() == saved
+
+
+def test_switching_project_with_unsaved_edits_asks_first(projects):
+    projects("alpha")
+    projects("beta")
+    at = open_page(EDIT_PAGE)
+    field(at, "Title").set_value("Mine").run()
+    at.selectbox(key="project").select("beta").run()
+    assert at.warning and not at.text_input
+    at.button(key="keep_editing").click().run()
+    assert at.selectbox(key="project").value == "alpha" and field(at, "Title").value == "Mine"
+    at.selectbox(key="project").select("beta").run()
+    at.button(key="discard").click().run()
+    assert at.selectbox(key="project").value == "beta" and field(at, "Title").value == "Hello"
+
+
+def test_unsaved_edits_survive_a_visit_to_another_page(projects):
+    projects()
+    at = open_page(EDIT_PAGE)
+    field(at, "Title").set_value("Mine").run()
+    at.switch_page(PROJECT_PAGE).run()
+    at.switch_page(EDIT_PAGE).run()
+    assert field(at, "Title").value == "Mine" and not at.button(key="save").disabled
+
+
+def test_guest_has_no_edit_page(projects):
+    projects()
+    with pytest.raises(ValueError):
+        open_page(EDIT_PAGE, "GUEST")
