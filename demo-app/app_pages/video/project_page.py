@@ -45,7 +45,7 @@ with scenes_tab:
     for number, scene in enumerate(project.scenes, start=1):
         with st.expander(f"Scene {number}: {scene_name(scene)}"):
             for n, step in enumerate(scene.steps, start=1):
-                picture, details = st.columns([3, 2])
+                picture, details = st.columns([3, 2], divider=True, gap="large")
                 with picture:
                     if None in broken or number in broken:
                         st.caption("No still, because this project or scene has an error.")

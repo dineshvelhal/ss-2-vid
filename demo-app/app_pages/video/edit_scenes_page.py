@@ -49,8 +49,10 @@ steps = {(i, j): f"Scene {i}, step {j}: {scene_name(scene)}" if len(scene.steps)
          for i, scene in enumerate(project.scenes, start=1) for j in range(1, len(scene.steps) + 1)}
 if st.session_state.get("edit_step") not in steps:
     st.session_state.pop("edit_step", None)
+
+st.markdown("#### Select a scene and step to edit")
 scene_number, step_number = st.selectbox("Scene and step", list(steps), format_func=steps.get, key="edit_step",
-                                         persist_state="session")
+                                         persist_state="session", label_visibility="collapsed")
 scene = project.scenes[scene_number - 1]
 step = scene.steps[step_number - 1]
 invalid = False
@@ -91,41 +93,42 @@ def effect_fields() -> None:
         show_error(str(e))
         invalid = True
 
+with st.container(border=True):
+    st.markdown(f"#### Scene {scene_number}, step {step_number}: {scene_name(scene)}")
+    fields, picture = st.columns([2, 3], divider=True, gap="large")
+    with fields:
+        if scene.title is not None:
+            text_field("Title", "title", scene.title)
+            text_field("Tagline", "tagline", scene.tagline)
+        text_field("Narration", "say", step.say, long=True)
+        text_field("Subtitle", "subtitle", step.subtitle.text, long=True,
+                   placeholder=(step.say or "") if step.subtitle.visible else "Hidden. Type here to show a subtitle.",
+                   help="Leave empty to show the narration.")
+        if scene.image is not None:
+            effect_fields()
+        with st.container(horizontal=True):
+            save_clicked = st.button("Save", key="save", type="primary", icon=SAVE_ICON,
+                                     disabled=invalid or not edit["dirty"])
+            st.button("Reload from file", key="reload", icon=REFRESH_ICON, on_click=forget_edits,
+                      help="Drop unsaved changes and read the config file again.")
+        if save_clicked:
+            try:
+                project.save()
+            except (ss2vid.ConfigChangedError, OSError) as e:
+                show_error(str(e))
+            else:
+                edit["dirty"], edit["files"] = False, fingerprint(entry.config, project)
+                LOG.info(f"Saved {entry.config}")
+                toast_success("Saved. Generate the video again to use your changes.")
+                st.rerun()
+        elif edit["dirty"]:
+            st.caption("You have unsaved changes.")
 
-fields, picture = st.columns([2, 3])
-with fields:
-    if scene.title is not None:
-        text_field("Title", "title", scene.title)
-        text_field("Tagline", "tagline", scene.tagline)
-    text_field("Narration", "say", step.say, long=True)
-    text_field("Subtitle", "subtitle", step.subtitle.text, long=True,
-               placeholder=(step.say or "") if step.subtitle.visible else "Hidden. Type here to show a subtitle.",
-               help="Leave empty to show the narration.")
-    if scene.image is not None:
-        effect_fields()
-    with st.container(horizontal=True):
-        save_clicked = st.button("Save", key="save", type="primary", icon=SAVE_ICON,
-                                 disabled=invalid or not edit["dirty"])
-        st.button("Reload from file", key="reload", icon=REFRESH_ICON, on_click=forget_edits,
-                  help="Drop unsaved changes and read the config file again.")
-    if save_clicked:
-        try:
-            project.save()
-        except (ss2vid.ConfigChangedError, OSError) as e:
-            show_error(str(e))
-        else:
-            edit["dirty"], edit["files"] = False, fingerprint(entry.config, project)
-            LOG.info(f"Saved {entry.config}")
-            toast_success("Saved. Generate the video again to use your changes.")
-            st.rerun()
-    elif edit["dirty"]:
-        st.caption("You have unsaved changes.")
-
-with picture:
-    with st.skeleton(height=300):
-        try:
-            still = small(ss2vid.preview(project, scene_number, step_number, outline=True))
-        except ss2vid.ConfigError as e:
-            show_issues(e.issues)
-        else:
-            st.image(still, width="stretch", alt=f"Preview of {steps[scene_number, step_number]}")
+    with picture:
+        with st.skeleton(height=300):
+            try:
+                still = small(ss2vid.preview(project, scene_number, step_number, outline=True))
+            except ss2vid.ConfigError as e:
+                show_issues(e.issues)
+            else:
+                st.image(still, width="stretch", alt=f"Preview of {steps[scene_number, step_number]}")

@@ -7,3 +7,4 @@ __pycache__/
 preview/
 demo-app/.streamlit/secrets.toml
 .superpowers/
+.idea/
