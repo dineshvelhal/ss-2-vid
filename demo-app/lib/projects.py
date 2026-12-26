@@ -1,4 +1,9 @@
-"""Find video projects and draw their stills. All video work is done by the ss2vid library."""
+"""Find, choose and create video projects, and draw their stills. All video work is done by the ss2vid library."""
+import json
+import logging
+import re
+import shutil
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -6,9 +11,19 @@ import ss2vid
 import streamlit as st
 
 from lib import settings
-from lib.st_lib import show_error, show_info, show_warning
+from lib.icons import ADD_ICON
+from lib.st_lib import show_error, show_info, show_warning, toast_success
 
+LOG = logging.getLogger(__name__)
 STILL_WIDTH = 960
+MAX_NAME = 100
+STARTER = """\
+output: demo.mp4
+voice: { engine: kokoro, name: af_heart }
+
+scenes:
+"""
+RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)  # names Windows keeps for itself
 
 
 @dataclass(frozen=True)
@@ -22,25 +37,123 @@ def list_projects() -> list[ProjectEntry]:
     entries = []
     folders = sorted(settings.PROJECTS_DIR.iterdir()) if settings.PROJECTS_DIR.is_dir() else []
     for folder in folders:
-        configs = sorted(folder.glob("*.yaml")) if folder.is_dir() else []
+        hidden = folder.name.startswith(".")
+        configs = sorted(folder.glob("*.yaml")) if folder.is_dir() and not hidden else []
         for config in configs:
             name = folder.name if len(configs) == 1 else f"{folder.name} / {config.stem}"
             entries.append(ProjectEntry(name, config))
     return entries
 
 
-def project_picker() -> ProjectEntry | None:
-    """The project to work on, shared by all video pages. Explains what to do when there is none."""
-    entries = {entry.name: entry for entry in list_projects()}
-    if not entries:
-        show_info(f"There are no projects yet. Put a folder with screenshots and a config file (.yaml) in "
-                  f"{settings.PROJECTS_DIR}, then reload this page.")
-        return None
-    # The widget's own value is dropped on pages that don't show it, so the choice is also kept separately.
-    chosen = st.session_state.get("project", st.session_state.get("chosen_project"))
-    st.session_state["project"] = chosen if chosen in entries else next(iter(entries))
-    st.session_state["chosen_project"] = st.selectbox("Project", list(entries), key="project")
-    return entries[st.session_state["chosen_project"]]
+def _current() -> ProjectEntry | None:
+    """The project chosen on the Project page, or the first one."""
+    entries = list_projects()
+    chosen = st.session_state.get("current_project")
+    return next((entry for entry in entries if entry.name == chosen), entries[0] if entries else None)
+
+
+def select_project(name: str) -> None:
+    """Make this the project that every page works on."""
+    st.session_state["current_project"] = name
+
+
+def current_project() -> ProjectEntry | None:
+    """The project to work on. Says where to add one when there is none."""
+    entry = _current()
+    if entry is None:
+        show_info("There are no projects yet. Add one on the Project page.")
+    return entry
+
+
+def sidebar_project() -> None:
+    """Show the current project in the sidebar of every page."""
+    entry = _current()
+    with st.sidebar.container(border=True, gap="xxsmall"):
+        st.caption("Current project")
+        st.text(entry.name if entry else "None yet")
+
+
+def project_switcher() -> ProjectEntry | None:
+    """The Project page's controls: choose the current project, or add a new one."""
+    entry = _current()
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        if entry:
+            st.session_state["project"] = entry.name
+            st.selectbox("Switch project", [p.name for p in list_projects()], key="project",
+                         on_change=lambda: select_project(st.session_state["project"]))
+        if st.button("New project", key="new_project", icon=ADD_ICON):
+            new_project_dialog()
+    if entry is None:
+        show_info("There are no projects yet. Choose New project to make one from your screenshots.")
+    return entry
+
+
+@st.dialog("New project", icon=ADD_ICON)
+def new_project_dialog() -> None:
+    name = st.text_input("Name", key="new_name", placeholder="My product demo", max_chars=MAX_NAME)
+    images = st.file_uploader("Screenshots", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True,
+                              key="new_images", help="Each becomes a scene, in file name order. 3840 x 2160 images "
+                                                     "stay sharp when zoomed.")
+    st.caption("Your screenshots are copied into a new project folder, with a starter demo.yaml.")
+    if st.button("Create project", key="create_project", type="primary", icon=ADD_ICON):
+        try:
+            entry = create_project(name, [(image.name, image.getvalue()) for image in images])
+        except (ValueError, OSError) as e:
+            show_error(str(e))
+            return
+        select_project(entry.name)
+        toast_success(f"Created {entry.name}. Add narration on the Edit text page.")
+        st.rerun()
+
+
+def create_project(name: str, images: list[tuple[str, bytes]]) -> ProjectEntry:
+    """Make a project folder with these screenshots, a title card and one scene for each screenshot.
+
+    Raises ValueError, leaving nothing behind, when the name or a screenshot can't be used.
+    """
+    name = name.strip()
+    if (not re.fullmatch(r"\w[\w .-]*", name) or name.endswith(".") or len(name) > MAX_NAME
+            or RESERVED.fullmatch(name)):
+        raise ValueError("Give the project a name using letters, numbers, spaces, hyphens or underscores.")
+    folder = settings.PROJECTS_DIR / name
+    if folder.exists():
+        raise ValueError(f"There is already a project folder called {name}.")
+    if not images:
+        raise ValueError("Add at least one screenshot.")
+
+    settings.PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+    # Built under a temporary name, so that a half-made project is never listed.
+    partial = settings.PROJECTS_DIR / f".new-{uuid.uuid4().hex[:8]}"
+    partial.mkdir()
+    try:
+        # json.dumps gives a quoted string that is also valid YAML.
+        scenes = [f"  - title: {json.dumps(name, ensure_ascii=False)}\n"]
+        for file_name, data in sorted(images, key=lambda image: _natural(image[0])):
+            path = _unused(partial / Path(file_name).name)
+            path.write_bytes(data)
+            scenes.append(f"  - image: {json.dumps(path.name, ensure_ascii=False)}\n")
+        config = partial / "demo.yaml"
+        config.write_text(STARTER + "\n".join(scene + '    say: ""\n' for scene in scenes), encoding="utf-8")
+        if errors := [issue.message for issue in ss2vid.load(config).validate() if issue.level == "error"]:
+            raise ValueError(" ".join(errors))
+        partial.rename(folder)
+    except BaseException:
+        shutil.rmtree(partial, ignore_errors=True)
+        raise
+    LOG.info(f"Created project {folder}")
+    return ProjectEntry(name, folder / "demo.yaml")
+
+
+def _natural(name: str) -> list:
+    """Sorts shot-2 before shot-10."""
+    return [int(part) if part.isdecimal() else part.lower() for part in re.split(r"(\d+)", name)]
+
+
+def _unused(path: Path) -> Path:
+    n, wanted = 2, path
+    while path.exists():
+        path, n = wanted.with_stem(f"{wanted.stem}-{n}"), n + 1
+    return path
 
 
 def load_or_explain(config: Path) -> ss2vid.Project | None:

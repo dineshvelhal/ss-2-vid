@@ -3,14 +3,15 @@ import logging
 import streamlit as st
 
 from lib.icons import PROJECT_ICON
-from lib.projects import cached_issues, cached_still, fingerprint, load_or_explain, project_picker, scene_name, show_issues
+from lib.projects import (cached_issues, cached_still, fingerprint, load_or_explain, project_switcher, scene_name,
+                          show_issues)
 from lib.st_lib import h5, page_header
 
 LOG = logging.getLogger("project_page")
 
-page_header("Project", PROJECT_ICON, "Every scene of the video, in order. Focus areas are outlined.")
+page_header("Project", PROJECT_ICON, "Choose the project to work on, and see every scene in order. Focus areas are outlined.")
 
-entry = project_picker()
+entry = project_switcher()
 project = load_or_explain(entry.config) if entry else None
 if project is None:
     st.stop()

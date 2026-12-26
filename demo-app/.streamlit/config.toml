@@ -3,6 +3,7 @@
 # below to brand a new project.
 
 [server]
+address = "localhost"         # only this computer can open the app, because it has no login
 enableStaticServing = true   # serves ./static at app/static/...
 
 [client]

@@ -5,8 +5,7 @@ from collections.abc import Callable
 import streamlit as st
 
 from lib import settings
-from lib.icons import ERROR_ICON, INFO_ICON, LOGOUT_ICON, SUCCESS_ICON, WARNING_ICON, CHECK_ICON, CANCEL_ICON
-from lib.user_lib import get_current_user_name, get_current_user_type, logout_current_user, no_user_logged_in
+from lib.icons import ERROR_ICON, INFO_ICON, SUCCESS_ICON, WARNING_ICON, CHECK_ICON, CANCEL_ICON
 
 LOG = logging.getLogger(__name__)
 
@@ -36,19 +35,11 @@ def configure_page() -> None:
 
 
 def configure_sidebar() -> None:
-    """App logo (native st.logo) plus the current-user box and version in the sidebar."""
+    """App logo (native st.logo) plus the version in the sidebar."""
     st.logo(settings.LOGO_IMAGE, icon_image=settings.LOGO_ICON_IMAGE, size=settings.LOGO_SIZE,
             icon_size=settings.LOGO_ICON_SIZE)
 
     with st.sidebar:
-        if not no_user_logged_in():
-            with st.container(horizontal=True, horizontal_alignment="distribute",
-                              vertical_alignment="center", border=True):
-                st.badge(f"{get_current_user_name()} · {get_current_user_type().title()}", color="primary")
-                if st.button("Logout", icon=LOGOUT_ICON, type="tertiary"):
-                    LOG.info(f"User '{get_current_user_name()}' logged out")
-                    logout_current_user()
-                    st.rerun()
         st.caption(f"Version {settings.APP_VERSION}")
 
 

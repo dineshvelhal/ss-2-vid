@@ -2,8 +2,6 @@
 
 # Navigation
 HOME_ICON = ":material/home:"
-LOGIN_ICON = ":material/login:"
-LOGOUT_ICON = ":material/logout:"
 SETTINGS_ICON = ":material/settings:"
 WIDGETS_ICON = ":material/widgets:"
 CHART_ICON = ":material/bar_chart:"
@@ -14,13 +12,6 @@ CHAT_ICON = ":material/chat:"
 PROJECT_ICON = ":material/movie:"
 EDIT_TEXT_ICON = ":material/edit_note:"
 GENERATE_ICON = ":material/play_circle:"
-
-# Users
-USER_ICON = ":material/person_2:"
-USERS_ICON = ":material/group:"
-ADD_USER_ICON = ":material/person_add:"
-REMOVE_USER_ICON = ":material/person_remove:"
-ADMIN_ICON = ":material/shield_person:"
 
 # Messages
 INFO_ICON = ":material/info:"
@@ -53,7 +44,6 @@ DOCS_ICON = ":material/menu_book:"
 CODE_ICON = ":material/code:"
 OVERVIEW_ICON = ":material/info:"
 NAVIGATION_ICON = ":material/menu_open:"
-AUTH_ICON = ":material/lock:"
 THEME_ICON = ":material/palette:"
 API_ICON = ":material/api:"
 TERMINAL_ICON = ":material/terminal:"

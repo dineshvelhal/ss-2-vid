@@ -6,7 +6,7 @@ import streamlit as st
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
-from lib import settings, user_lib
+from lib import settings
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_PAGE = "app_pages/video/project_page.py"
@@ -35,9 +35,7 @@ def projects(tmp_path, monkeypatch):
     folder = tmp_path / "projects"
     folder.mkdir()
     monkeypatch.setattr(settings, "PROJECTS_DIR", folder)
-    monkeypatch.setattr(settings, "USERS_FILE", tmp_path / "users.toml")
     monkeypatch.setenv("SS2VID_CACHE", str(tmp_path / "cache"))
-    user_lib.add_user("admin", "admin-password", "ADMIN")
     st.cache_data.clear()
     st.cache_resource.clear()
 
@@ -51,12 +49,16 @@ def projects(tmp_path, monkeypatch):
     return add
 
 
-def open_page(page, role="STANDARD"):
+def open_page(page):
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
-    at.session_state["CURRENT_USER_NAME"] = "someone"
-    at.session_state["CURRENT_USER_TYPE"] = role
     at.run()
     return at.switch_page(page).run()
+
+
+def switch_project(at, name):
+    """Choose a project on the Project page, then return to the page that was open."""
+    at.switch_page(PROJECT_PAGE).run()
+    return at.selectbox(key="project").select(name).run()
 
 
 def texts(at) -> str:

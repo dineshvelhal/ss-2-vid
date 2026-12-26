@@ -1,5 +1,5 @@
 import pytest
-from video_helpers import EDIT_PAGE, PROJECT_PAGE, open_page, projects  # noqa: F401
+from video_helpers import EDIT_PAGE, PROJECT_PAGE, open_page, projects, switch_project, texts  # noqa: F401
 
 
 def field(at, label):
@@ -79,13 +79,13 @@ def test_switching_project_with_unsaved_edits_asks_first(projects):
     projects("beta")
     at = open_page(EDIT_PAGE)
     field(at, "Title").set_value("Mine").run()
-    at.selectbox(key="project").select("beta").run()
+    switch_project(at, "beta").switch_page(EDIT_PAGE).run()
     assert at.warning and not at.text_input
     at.button(key="keep_editing").click().run()
-    assert at.selectbox(key="project").value == "alpha" and field(at, "Title").value == "Mine"
-    at.selectbox(key="project").select("beta").run()
+    assert "alpha" in texts(at.sidebar) and field(at, "Title").value == "Mine"
+    switch_project(at, "beta").switch_page(EDIT_PAGE).run()
     at.button(key="discard").click().run()
-    assert at.selectbox(key="project").value == "beta" and field(at, "Title").value == "Hello"
+    assert "beta" in texts(at.sidebar) and field(at, "Title").value == "Hello"
 
 
 def test_unsaved_edits_survive_a_visit_to_another_page(projects):
@@ -95,12 +95,6 @@ def test_unsaved_edits_survive_a_visit_to_another_page(projects):
     at.switch_page(PROJECT_PAGE).run()
     at.switch_page(EDIT_PAGE).run()
     assert field(at, "Title").value == "Mine" and not at.button(key="save").disabled
-
-
-def test_guest_has_no_edit_page(projects):
-    projects()
-    with pytest.raises(ValueError):
-        open_page(EDIT_PAGE, "GUEST")
 
 
 def effects(at):

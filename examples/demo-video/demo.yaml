@@ -15,7 +15,7 @@ scenes:
         focus: [712, 386, 2978, 294]
         effect: highlight
       - say: "There are three steps, from project to finished video."
-        focus: [712, 718, 2978, 226]
+        focus: [712, 718, 2978, 180]
         effect: highlight
 
   - image: 02-project.png
@@ -30,22 +30,22 @@ scenes:
   - image: 03-edit.png
     steps:
       - say: "Need to change a line? Just type the new narration."
-        focus: [712, 980, 1176, 280]
+        focus: [712, 823, 1176, 280]
         effect: [blur, highlight]
-      - say: "The preview updates at once, and nothing is written until you save."
-        focus: [1918, 701, 1772, 996]
-        effect: [zoom]
+      - say: "The preview updates at once, and nothing is written until you save.."
+        focus: [1918, 544, 1772, 996]
+        effect: [zoom, highlight]
 
   - image: 04-generate.png
     steps:
       - say: "Then click once to generate the video."
-        focus: [690, 530, 1100, 240]
+        focus: [690, 372, 1100, 240]
         effect: [zoom, highlight]
       - say: "Watch it right here, with the subtitles already in place."
-        focus: [712, 893, 1920, 1080]
+        focus: [712, 735, 1920, 1080]
         effect: highlight
       - say: "Or download the video and its subtitle file."
-        focus: [690, 780, 700, 92]
+        focus: [690, 622, 1300, 92]
         effect: [zoom, highlight]
 
   - title: "Your turn"

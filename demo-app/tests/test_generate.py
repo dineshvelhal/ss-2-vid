@@ -88,13 +88,6 @@ def test_page_shows_progress_and_cancel_while_running(projects):
     assert not at.exception and "cancelled" in texts(at).lower() and not at.button(key="generate").disabled
 
 
-def test_guest_sees_video_but_no_generate_button(projects):
-    config = projects()
-    ss2vid.render(ss2vid.load(config))
-    at = open_page(GENERATE_PAGE, "GUEST")
-    assert not at.exception and at.get("video") and not any(b.key == "generate" for b in at.button)
-
-
 def test_out_of_date_video_is_pointed_out(projects):
     import os
     config = projects()

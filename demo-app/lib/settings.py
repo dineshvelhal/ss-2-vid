@@ -26,9 +26,5 @@ WORKSPACE = Path("workspace")
 # Override with the SS2VID_PROJECTS environment variable.
 PROJECTS_DIR = Path(os.environ.get("SS2VID_PROJECTS", Path(__file__).resolve().parents[2] / "examples"))
 
-# Local user store. Defaults to the Streamlit secrets file (git-ignored).
-# Override with the APP_USERS_FILE environment variable (used by the tests).
-USERS_FILE = Path(os.environ.get("APP_USERS_FILE", ".streamlit/secrets.toml"))
-
 LOG_LEVEL = "INFO"
 LOG_FORMAT = "[%(asctime)s][%(levelname)s][%(name)-20s:%(lineno)4d] %(message)s"

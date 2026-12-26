@@ -4,17 +4,13 @@ import ss2vid
 import streamlit as st
 
 from lib.icons import CANCEL_ICON, EDIT_TEXT_ICON, REFRESH_ICON, SAVE_ICON
-from lib.projects import (fingerprint, focus_text, load_or_explain, parse_focus, project_picker, scene_name, show_issues,
-                          small)
+from lib.projects import (current_project, fingerprint, focus_text, load_or_explain, parse_focus, scene_name, select_project,
+                          show_issues, small)
 from lib.st_lib import page_header, show_error, show_warning, toast_success
-from lib.user_lib import current_user_is_guest, get_current_user_name
 
 LOG = logging.getLogger("edit_text_page")
 
 page_header("Edit text", EDIT_TEXT_ICON, "Change titles, narration, subtitles and effects. Nothing is written until you save.")
-if current_user_is_guest():  # the page isn't in the guest menu either
-    show_error("Guests can't edit projects.")
-    st.stop()
 
 # st.session_state["edit"]: the project being edited, kept until it is saved, reloaded or discarded.
 #   name, config, project, files (fingerprint when loaded), dirty, version (makes new fields after a reload)
@@ -24,11 +20,7 @@ def forget_edits() -> None:
     st.session_state.pop("edit", None)
 
 
-def keep_editing(name: str) -> None:
-    st.session_state["project"] = name
-
-
-entry = project_picker()
+entry = current_project()
 if entry is None:
     st.stop()
 
@@ -37,7 +29,7 @@ if edit and edit["config"] != entry.config and edit["dirty"]:
     show_warning(f"{edit['name']} has unsaved changes.")
     with st.container(horizontal=True):
         st.button("Keep editing", key="keep_editing", type="primary", icon=EDIT_TEXT_ICON,
-                  on_click=keep_editing, args=(edit["name"],))
+                  on_click=select_project, args=(edit["name"],))
         st.button("Discard changes", key="discard", icon=CANCEL_ICON, on_click=forget_edits)
     st.stop()
 
@@ -123,7 +115,7 @@ with fields:
             show_error(str(e))
         else:
             edit["dirty"], edit["files"] = False, fingerprint(entry.config, project)
-            LOG.info(f"User '{get_current_user_name()}' saved {entry.config}")
+            LOG.info(f"Saved {entry.config}")
             toast_success("Saved. Generate the video again to use your changes.")
             st.rerun()
     elif edit["dirty"]:

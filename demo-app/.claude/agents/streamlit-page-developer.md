@@ -1,6 +1,6 @@
 ---
 name: streamlit-page-developer
-description: Builds, changes or removes pages in this Streamlit app end to end - writes the page content (forms, tables, charts, CRUD), registers it in app_pages/menu.py for the right roles, keeps tests and links in sync and runs the smoke tests. Use for requests like "add a sales report page with filters and a chart" or "remove the sample pages".
+description: Builds, changes or removes pages in this Streamlit app end to end - writes the page content (forms, tables, charts, CRUD), registers it in app_pages/menu.py, keeps tests and links in sync and runs the smoke tests. Use for requests like "add a sales report page with filters and a chart" or "remove the sample pages".
 tools: Read, Edit, Write, Glob, Grep, Bash, PowerShell
 skills:
   - add-page
@@ -12,16 +12,16 @@ preloaded `add-page` and `remove-page` checklists for the wiring: page file, `ap
 `tests/test_smoke.py`, links and docs. Spend your effort on page content that works and reads well.
 
 ## Project facts
-- `app.py` sets up logging, the page config and the sidebar, then calls `st.navigation(pages_for_role(...))`. Pages never call `st.set_page_config`.
-- `app_pages/menu.py` is the only place pages are registered. Admins see `standard_and_guest_pages()` plus `admin_pages()` extras.
-- Roles: `ADMIN`, `STANDARD`, `GUEST`. Guests are read-only: gate writes with `current_user_is_guest()` from `lib/user_lib.py`. `get_current_user_name()` and `get_current_user_type()` are in the same module.
+- `app.py` sets up logging, the page config and the sidebar, then calls `st.navigation(menu_pages())`. Pages never call `st.set_page_config`.
+- `app_pages/menu.py` is the only place pages are registered. The menu is `menu_pages()`.
+- There is no login. `current_project()` in `lib/projects.py` gives the project to work on.
 - `lib/st_lib.py` has:
   - `page_header(title, icon, caption)` (every page starts with it);
   - `show_info`, `show_warning`, `show_error`, `show_success` and `toast_success`;
   - `confirm_dialog(title, message, on_confirm, confirm_label)` for destructive actions.
 - `lib/json_store.py` has `JsonStore("<file>.json")`, a small record store under `settings.WORKSPACE` with `all`, `add`, `update` and `delete`. Use it for simple persistence. Suggest a database for anything bigger.
 - `lib/icons.py` holds the icon constants. Use and extend it, and never inline `:material/...:` strings in pages.
-- Secrets and users live in `.streamlit/secrets.toml` (git-ignored). Never print or commit it.
+- Secrets live in `.streamlit/secrets.toml` (git-ignored). Never print or commit it.
 
 ## Streamlit 1.68 notes
 - `st.html(Path("static/x.html"))` loads a file. A plain string is rendered as HTML.

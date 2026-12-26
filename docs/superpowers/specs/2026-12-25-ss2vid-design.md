@@ -227,12 +227,12 @@ Created with the `new-project` generator in `streamlit-base`, using `--no-git`, 
 
 | Page | Contents |
 |---|---|
-| **Project** | Project picker. Scenes in order, with a still for each step showing its focus area and effects, plus voice, logo and style settings and any errors or warnings. Read-only. |
+| **Project** | Switch project, and New project (a name and screenshots make a folder with a starter config). Scenes in order, with a still for each step showing its focus area and effects, plus voice, logo and style settings and any errors or warnings. Scenes are read-only here. |
 | **Edit text** | Title, tagline, narration and subtitle text for each scene and step, plus the effects and focus area of screenshot steps (typed or pasted, no drawing). The still is redrawn after an edit. Save writes to the config file. |
 | **Generate** | One button, a progress bar and Cancel. Then the finished video to play, and downloads for the MP4 and SRT. |
 
-- Projects are the folders under `examples/`; the location is one setting. New projects are added by placing a folder there.
-- Base login, Home and User Management stay **(my call)**. Admin and Standard users can edit and generate. Guests can view projects and finished videos only.
+- Projects are the folders under `examples/`; the location is one setting. New projects are made on the Project page, or by placing a folder there. The sidebar shows the current project, which Edit text and Generate work on.
+- No login or roles: it is a demo. The app therefore listens on this computer only.
 - Rendering runs in the background, one render at a time. Leaving the page doesn't stop it, and returning shows its progress. Restarting the app does stop it.
 - The app calls only the public library interface in section 10.
 
@@ -251,7 +251,7 @@ The sample video is a walkthrough of the app: a title card, Project, Edit text, 
 - **Drawing:** check specific pictures for the logo position, highlight, subtitle placement and crossfade.
 - **Config:** each error and warning, and saving without losing comments.
 - **End to end:** render a short project with the `silent` engine, then check the video's length, size, audio and SRT. A real-voice render is run separately, because it needs the download.
-- **App:** the base's smoke tests, plus guest restrictions, saving text and a short render.
+- **App:** the base's smoke tests, plus switching and creating projects, saving text and a short render.
 - **By eye and ear:** smoothness, sharpness, voice quality and sync in the sample video. Automated tests can't judge these.
 
 ## 16. Done when

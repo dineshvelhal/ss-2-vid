@@ -3,10 +3,9 @@ import logging
 import streamlit as st
 
 from lib.icons import CANCEL_ICON, DOWNLOAD_ICON, GENERATE_ICON
-from lib.projects import cached_issues, fingerprint, list_projects, load_or_explain, project_picker, show_issues
+from lib.projects import cached_issues, current_project, fingerprint, list_projects, load_or_explain, show_issues
 from lib.render_jobs import get_jobs
 from lib.st_lib import page_header, show_error, show_info, show_success, show_warning
-from lib.user_lib import current_user_is_guest, get_current_user_name
 
 LOG = logging.getLogger("generate_page")
 STAGES = {"voice": (0.0, 0.1, "Recording the narration"), "pictures": (0.1, 0.89, "Drawing the pictures"),
@@ -14,7 +13,7 @@ STAGES = {"voice": (0.0, 0.1, "Recording the narration"), "pictures": (0.1, 0.89
 
 page_header("Generate", GENERATE_ICON, "Make the video, then watch or download it.")
 
-entry = project_picker()
+entry = current_project()
 if entry is None:
     st.stop()
 
@@ -30,7 +29,7 @@ broken = project is None or any(issue.level == "error" for issue in issues)
 def start() -> None:
     try:
         jobs.start(entry.config)
-        LOG.info(f"User '{get_current_user_name()}' started {entry.config}")
+        LOG.info(f"Started {entry.config}")
     except RuntimeError:
         pass  # someone else was quicker; the page now shows their progress
 
@@ -41,17 +40,15 @@ def progress() -> None:
         st.rerun()  # the whole page, to show the result
     before, share, label = STAGES[job.stage]
     st.progress(min(1.0, before + share * job.fraction), f"{label}...")
-    if not current_user_is_guest():
-        st.button("Cancel", key="cancel", icon=CANCEL_ICON, on_click=jobs.cancel, disabled=job.stop.is_set())
+    st.button("Cancel", key="cancel", icon=CANCEL_ICON, on_click=jobs.cancel, disabled=job.stop.is_set())
 
 
 edit = st.session_state.get("edit")
 if edit and edit["dirty"] and edit["config"] == entry.config:
     show_warning("You have unsaved changes on the Edit text page. The video uses the saved text.")
 
-if not current_user_is_guest():
-    st.button("Generate video", key="generate", type="primary", icon=GENERATE_ICON, on_click=start,
-              disabled=running or broken)
+st.button("Generate video", key="generate", type="primary", icon=GENERATE_ICON, on_click=start,
+          disabled=running or broken)
 
 if running:
     if job.config != entry.config:

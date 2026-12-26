@@ -1,11 +1,11 @@
 # ss2vid
 
-A small app that runs the ss2vid library: look at a video project, edit its text, and generate the video. It is also
-the subject of the library's sample video. It is meant for one computer, not for hosting.
+A small app that runs the ss2vid library: add or choose a video project, edit its text and effects, and generate the
+video. It is also the subject of the library's sample video.
+
+It has no login, so it only accepts connections from the computer it runs on. Don't host it on a network as it is.
 
 Built with Streamlit 1.68 and started from the streamlit-base starter. It includes:
-- local login with Admin, Standard and Guest roles
-- role-based navigation
 - a neutral light and dark theme
 - shared helpers in `lib/`
 
@@ -26,25 +26,23 @@ Then, from `demo-app`:
 streamlit run app.py          # or .\run.ps1 (port 8000)
 ```
 
-Projects are the folders in `examples/` that hold a config file. Set `SS2VID_PROJECTS` to use another folder. Admin and
-Standard users can edit and generate; guests can only look.
+Projects are the folders in `examples/` that hold a config file. Set `SS2VID_PROJECTS` to use another folder.
 
-The first time the app runs, the login page asks you to create the admin account. Users are stored in `.streamlit/secrets.toml`, which git ignores. See `.streamlit/secrets.toml.example` for the format.
+On the Project page, **New project** makes one from a name and your screenshots, and **Switch project** changes which one
+you are working on. Edit text and Generate work on the current project, which the sidebar always shows.
 
 Run the tests with `python -m pytest tests`.
 
 ## Layout
 
 ```
-app.py                  entry point: logging, page config, logo, sidebar, role-based navigation
-app_pages/menu.py       page registry and the menu for each role
-app_pages/home/         home page and login page
+app.py                  entry point: logging, page config, logo, sidebar, navigation
+app_pages/menu.py       page registry and menu
+app_pages/home/         home page
 app_pages/video/        Project, Edit text and Generate
-app_pages/settings/     User Management (admin only)
-lib/settings.py         app name, version, logo paths, workspace and user-store locations
+lib/settings.py         app name, version, logo paths, workspace and projects folder
 lib/st_lib.py           page setup, sidebar, show_info/warning/error/success, page_header, confirm_dialog
-lib/user_lib.py         user store (salted PBKDF2 hashes) and current-user session helpers
-lib/projects.py         finds projects and draws their stills
+lib/projects.py         finds, chooses and creates projects, and draws their stills
 lib/render_jobs.py      makes videos in the background
 lib/json_store.py       small JSON-file record store
 lib/icons.py            Material icon constants
@@ -77,7 +75,7 @@ With Claude Code, run `/add-page <title>`. To do it by hand:
    page_header("My Page", icons.HOME_ICON, "Optional caption")
    ...
    ```
-2. In `app_pages/menu.py`, define it with `st.Page(...)` and add it to the menu of each role that should see it.
-3. Add its path to `PAGES` or `ADMIN_PAGES` in `tests/test_smoke.py`.
+2. In `app_pages/menu.py`, define it with `st.Page(...)` and add it to `menu_pages()`.
+3. Add its path to `PAGES` in `tests/test_smoke.py`.
 
 To remove a page, run `/remove-page <title>`.

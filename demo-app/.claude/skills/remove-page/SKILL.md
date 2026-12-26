@@ -11,8 +11,7 @@ Match `$ARGUMENTS` against the `st.Page(...)` entries in `app_pages/menu.py` (ti
 If it matches more than one page or none, ask the user. To remove several pages, run the steps for each page, then verify once at the end.
 
 Guard rails:
-- **Never** remove `login_page` or `home_page`. They are the `default=True` pages that the navigation needs.
-- Before you remove `user_management_page`, warn the user that admins will have no way to manage users in the app, and continue only if they confirm.
+- **Never** remove `home_page`. It is the `default=True` page that the navigation needs.
 
 ## 2. Find every reference
 Search the whole repo (not only `app_pages/`) for these three:
@@ -24,8 +23,8 @@ Typical places in this project:
 
 | File | What to change |
 |---|---|
-| `app_pages/menu.py` | Delete the `st.Page(...)` definition and its entries in the menu functions. Remove a menu key whose list is now empty. |
-| `tests/test_smoke.py` | Remove it from `SAMPLE_PAGES` / `ADMIN_PAGES`, from the showcase `parametrize` list, and its helper names from `test_helper_reference_is_complete` if their module goes. |
+| `app_pages/menu.py` | Delete the `st.Page(...)` definition and its entry in `menu_pages()`. Remove a menu key whose list is now empty. |
+| `tests/test_smoke.py` | Remove it from `PAGES`, from the showcase `parametrize` list, and its helper names from `test_helper_reference_is_complete` if their module goes. |
 | `app_pages/home/home_page.py` | Delete its `st.page_link` and any icon import that is now unused. If a "samples" or "docs" grid is now empty, remove the heading too. |
 | `app_pages/docs/*_page.py` | The docs pages form a Previous / Next chain. Re-link the neighbours so the chain stays unbroken. |
 | other pages | e.g. `app_pages/samples/widgets_page.py` links to the Layout page. |
