@@ -8,6 +8,8 @@ from typing import Literal
 import ss2vid
 import streamlit as st
 
+from lib.projects import fingerprint
+
 LOG = logging.getLogger(__name__)
 
 
@@ -19,6 +21,7 @@ class Job:
     fraction: float = 0.0  # of the current stage
     result: ss2vid.RenderResult | None = None
     error: str | None = None
+    files: tuple = ()  # the fingerprint of the project as it was rendered
     stop: threading.Event = field(default_factory=threading.Event, repr=False)
 
 
@@ -52,7 +55,9 @@ class RenderJobs:
 
         # The status is set last: it tells the page that everything else is ready.
         try:
-            job.result = ss2vid.render(ss2vid.load(job.config), on_progress=report, should_cancel=job.stop.is_set)
+            project = ss2vid.load(job.config)
+            job.files = fingerprint(job.config, project)
+            job.result = ss2vid.render(project, on_progress=report, should_cancel=job.stop.is_set)
             job.status = "done"
         except ss2vid.RenderCancelled:
             job.status = "cancelled"

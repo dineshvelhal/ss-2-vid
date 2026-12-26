@@ -4,6 +4,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import tempfile
+import time
 import uuid
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -65,6 +66,7 @@ def render(project: Project, output: str | Path | None = None, on_progress: Prog
         if path.exists():
             _replace(path, path)  # changes nothing, but fails now if the file is locked
 
+    started = time.time()
     report("voice", 0.0)
     clips = narrate(_lines(project), project.voice, lambda done: report("voice", done), should_cancel)
     report("voice", 1.0)
@@ -93,6 +95,8 @@ def render(project: Project, output: str | Path | None = None, on_progress: Prog
             encode(frames(), project.size, project.fps, track, new_video)
         report("finishing", 0.0)
         write_srt(cues, new_srt)
+        # Dated from the start, so that anything saved while rendering counts as newer than the video.
+        os.utime(new_video, (started, started))
         _replace(new_video, video)
         _replace(new_srt, srt)
     finally:

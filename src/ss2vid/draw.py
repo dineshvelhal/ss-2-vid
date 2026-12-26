@@ -80,6 +80,15 @@ def _grow(box: Box, by: float) -> Box:
     return Box(box.x - by, box.y - by, box.w + 2 * by, box.h + 2 * by)
 
 
+def _keep_sides(line: Box, focus: Box, size: tuple[int, int]) -> Box:
+    """Move a line around ``focus`` back into the frame, except on sides where the focus itself is out of view."""
+    left = max(line.x, 0) if focus.x > -1 else line.x
+    top = max(line.y, 0) if focus.y > -1 else line.y
+    right = min(line.x + line.w, size[0]) if focus.x + focus.w < size[0] + 1 else line.x + line.w
+    bottom = min(line.y + line.h, size[1]) if focus.y + focus.h < size[1] + 1 else line.y + line.h
+    return Box(left, top, right - left, bottom - top)
+
+
 def _paint_shape(image: Image.Image, box: Box, radius: float, colour: str, opacity: float,
                  line: float | None = None) -> None:
     """Paint a smooth rounded box onto ``image``: filled, or only an outline of width ``line``."""
@@ -222,7 +231,7 @@ class Renderer:
             return
         line = HIGHLIGHT_LINE * self.scale if name == "highlight" else max(2.0, OUTLINE_LINE * self.scale)
         gap = HIGHLIGHT_GAP * self.scale + line
-        _paint_shape(image, _grow(focus, gap), radius, self.project.style.accent, strength, line)
+        _paint_shape(image, _keep_sides(_grow(focus, gap), focus, self.size), radius, self.project.style.accent, strength, line)
 
     def _subtitle(self, image: Image.Image, cue: Cue) -> None:
         style = self.project.style

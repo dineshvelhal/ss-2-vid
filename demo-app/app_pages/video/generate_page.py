@@ -45,6 +45,10 @@ def progress() -> None:
         st.button("Cancel", key="cancel", icon=CANCEL_ICON, on_click=jobs.cancel, disabled=job.stop.is_set())
 
 
+edit = st.session_state.get("edit")
+if edit and edit["dirty"] and edit["config"] == entry.config:
+    show_warning("You have unsaved changes on the Edit text page. The video uses the saved text.")
+
 if not current_user_is_guest():
     st.button("Generate video", key="generate", type="primary", icon=GENERATE_ICON, on_click=start,
               disabled=running or broken)
@@ -71,8 +75,11 @@ if not video.exists():
         st.caption("This project has no video yet.")
     st.stop()
 
-newest = max(modified for _, modified in fingerprint(entry.config, project))
-if newest > video.stat().st_mtime_ns and not running:
+files = fingerprint(entry.config, project)
+changed = max(modified for _, modified in files) > video.stat().st_mtime_ns
+if job is not None and job.status == "done" and job.config == entry.config:
+    changed = changed or files != job.files  # also notices a replaced file that has an old date
+if changed and not running:
     show_warning("This video is out of date: the project changed after it was made.")
 with st.container(horizontal=True):
     st.download_button("Download video", video.read_bytes(), video.name, "video/mp4", icon=DOWNLOAD_ICON,

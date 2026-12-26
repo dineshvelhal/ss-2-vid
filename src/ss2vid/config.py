@@ -1,6 +1,7 @@
 """Read, edit and write project config files."""
 from __future__ import annotations
 
+import codecs
 import difflib
 import hashlib
 import io
@@ -13,6 +14,7 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import MarkedYAMLError, YAMLError
 
+from .edit import edit_text
 from .models import (Box, ConfigChangedError, ConfigError, Issue, Logo, Project, Scene, Step, Style, Subtitle, Voice)
 
 EFFECTS = ("zoom", "highlight", "blur")
@@ -26,13 +28,12 @@ STEP_KEYS = ("say", "focus", "effect", "subtitle", "duration")
 @dataclass
 class _Source:
     path: Path
-    document: Any
+    text: str
     digest: str
 
 
 def _yaml() -> YAML:
     yaml = YAML()
-    yaml.preserve_quotes = True
     yaml.width = 10_000  # never re-wrap long narration
     return yaml
 
@@ -48,7 +49,8 @@ def load(path: str | Path) -> Project:
     path = Path(path).resolve()
     try:
         data = path.read_bytes()
-        document = _yaml().load(data.decode("utf-8-sig"))
+        text = data.decode("utf-8-sig")
+        document = _yaml().load(text)
     except FileNotFoundError:
         raise ConfigError([Issue("error", f"Config file not found: {path}")]) from None
     except OSError as e:
@@ -66,7 +68,7 @@ def load(path: str | Path) -> Project:
         more = [issue for issue in check_project(project, skip={issue.scene for issue in reader.issues if issue.scene})
                 if issue.level == "error" and (issue.scene, issue.field) not in known]
         raise ConfigError(sorted(reader.issues + more, key=lambda issue: (issue.scene or 0, issue.step or 0)))
-    project._source = _Source(path, document, _digest(data))
+    project._source = _Source(path, text, _digest(data))
     return project
 
 
@@ -298,36 +300,43 @@ def set_text(project: Project, scene: int, step: int | None, field: str, value: 
     if not 1 <= scene <= len(project.scenes):
         raise ValueError(f"There is no scene {scene}; the project has {len(project.scenes)}.")
     target = project.scenes[scene - 1]
-    node = project._source.document["scenes"][scene - 1] if project._source else {}
 
     if field in ("title", "tagline"):
         if target.title is None:
             raise ValueError(f"Scene {scene} is a screenshot, so it has no {field}.")
         if field == "title" and value is None:
             raise ValueError("A title card needs a title.")
-        setattr(target, field, value)
-        _put(node, field, value)
-        return
-
-    if step is None or not 1 <= step <= len(target.steps):
+        step = None
+    elif step is None or not 1 <= step <= len(target.steps):
         raise ValueError(f"There is no step {step} in scene {scene}; it has {len(target.steps)}.")
-    item = target.steps[step - 1]
-    if "steps" in node:
-        node = node["steps"][step - 1]
-    if field == "say":
-        item.say = value
-        _put(node, "say", value)
-    elif value is not None or item.subtitle.visible:
-        item.subtitle.text = value
-        item.subtitle.visible = True
-        _put(node, "subtitle", _subtitle_data(item.subtitle))
+    if project._source:
+        project._source.text = _edit_source(project._source, scene, step, field, value)
+    _apply(target, step, field, value)
 
 
-def _put(node: dict, key: str, value: Any) -> None:
-    if value is None:
-        node.pop(key, None)
-    else:
-        node[key] = value
+def _apply(scene: Scene, step: int | None, field: str, value: str | None) -> None:
+    if step is None:
+        setattr(scene, field, value)
+    elif field == "say":
+        scene.steps[step - 1].say = value
+    elif value is not None or scene.steps[step - 1].subtitle.visible:
+        scene.steps[step - 1].subtitle.text = value
+        scene.steps[step - 1].subtitle.visible = True
+
+
+def _edit_source(source: _Source, scene: int, step: int | None, field: str, value: str | None) -> str:
+    """The config's new text, after making sure that it says exactly what was asked and nothing else changed."""
+    folder = source.path.parent
+    expected = _Reader(folder).project(_yaml().load(source.text))
+    _apply(expected.scenes[scene - 1], step, field, value)
+    try:
+        text = edit_text(source.text, scene, step, field, value)
+        if _Reader(folder).project(_yaml().load(text)) == expected:
+            return text
+    except (YAMLError, AttributeError, IndexError, ValueError):
+        pass  # YAML that can't be edited in place, such as text shared between steps
+    raise ValueError(f"This {field} can't be changed here because of how {source.path.name} is written. "
+                     "Change it in the file instead.")
 
 
 # ---------------------------------------------------------------- writing
@@ -341,19 +350,21 @@ def save(project: Project, path: str | Path | None = None) -> None:
         if not path.exists() or _digest(path.read_bytes()) != source.digest:
             raise ConfigChangedError(f"{path.name} was changed by something else after it was opened. "
                                      "Reload it, then make your edits again.")
-        document = source.document
+        # Written as it was, with or without the invisible mark some Windows editors put first.
+        text = source.text
+        data = (codecs.BOM_UTF8 if path.read_bytes().startswith(codecs.BOM_UTF8) else b"") + text.encode("utf-8")
     else:
-        document = _document(project, path.parent)
-    buffer = io.BytesIO()
-    _yaml().dump(document, buffer)
-    data = buffer.getvalue()
+        buffer = io.BytesIO()
+        _yaml().dump(_document(project, path.parent), buffer)
+        data = buffer.getvalue()
+        text = data.decode("utf-8")
     partial = path.with_name(path.name + ".part")
     try:
         partial.write_bytes(data)
         partial.replace(path)
     finally:
         partial.unlink(missing_ok=True)
-    project._source = _Source(path, document, _digest(data))
+    project._source = _Source(path, text, _digest(data))
 
 
 def _document(project: Project, folder: Path) -> dict:

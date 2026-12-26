@@ -173,3 +173,20 @@ def test_still_outline_marks_focus_without_effect(tmp_path):
     r = renderer([Scene(image=picture(tmp_path), steps=[hidden(focus=FOCUS)])])
     assert count(r.still(1, 1), ACCENT, 60) == 0
     assert count(r.still(1, 1, outline=True), ACCENT, 60) > 100
+
+
+@pytest.mark.parametrize("focus, effects", [
+    (Box(0, 0, 1280, 80), ("highlight",)),            # a top bar
+    (Box(0, 0, 200, 720), ("zoom", "highlight")),     # a side panel
+    (Box(1000, 600, 280, 120), ("highlight",)),       # a corner
+])
+def test_highlight_at_the_screen_edge_has_all_four_sides(tmp_path, focus, effects):
+    r = renderer([Scene(image=picture(tmp_path), steps=[hidden(focus=focus, effects=effects)])])
+    red = np.abs(np.asarray(r.frame(1.9)).astype(int) - ACCENT).max(axis=2) < 60
+    ys, xs = np.nonzero(red)
+    height, width = np.ptp(ys) + 1, np.ptp(xs) + 1
+    assert height > focus.h / 2 - 12 and width > focus.w / 2 - 12  # half size on screen, at least
+    for side in (red[:, xs.min():xs.min() + 3], red[:, xs.max() - 2:xs.max() + 1]):
+        assert side.any(axis=1).sum() > height * 0.7
+    for side in (red[ys.min():ys.min() + 3], red[ys.max() - 2:ys.max() + 1]):
+        assert side.any(axis=0).sum() > width * 0.7

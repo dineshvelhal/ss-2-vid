@@ -187,3 +187,114 @@ def test_project_built_in_python_can_be_saved(tmp_path):
     assert load(tmp_path / "new.yaml") == project
     assert "a.png" in (tmp_path / "new.yaml").read_text(encoding="utf-8")
     assert str(tmp_path) not in (tmp_path / "new.yaml").read_text(encoding="utf-8")
+
+
+COMMENTED = """\
+# top note
+scenes:
+  - title: A   # a title
+    tagline: B  # a tagline
+
+  # ---- Scene 2 ----
+  - image: a.png
+    steps:
+      # step one
+      - say: One
+        subtitle:
+          # on top
+          text: Shown
+          position: top   # not at the bottom
+      # step two
+      - say: Two  # said last
+        # about the area
+        focus: [1, 2, 3, 4]
+      # step three
+      - { say: Three }  # short
+  # ---- Scene 3 ----
+  - image: b.png
+    say: |
+      Several
+      lines
+
+  # ---- Scene 4 ----
+  - image: c.png
+    say: Last  # words
+# the end
+fps: 30
+"""
+
+
+@pytest.mark.parametrize("edits", [
+    [(1, None, "tagline", None)],
+    [(1, None, "tagline", None), (1, None, "tagline", "Back")],
+    [(1, 1, "say", "Hello")],
+    [(1, 1, "say", "Hello"), (1, 1, "subtitle", "Hi")],
+    [(2, 1, "subtitle", "Other")],
+    [(2, 1, "subtitle", None)],
+    [(2, 1, "say", None)],
+    [(2, 2, "say", None)],
+    [(2, 2, "subtitle", "New")],
+    [(2, 3, "subtitle", "New")],
+    [(3, 1, "say", "One line")],
+    [(3, 1, "say", None)],
+    [(3, 1, "subtitle", "New")],
+    [(4, 1, "say", None)],
+    [(4, 1, "subtitle", "New")],
+    [(4, 1, "subtitle", "New"), (4, 1, "subtitle", None)],
+])
+def test_edits_keep_every_comment_in_its_place(write, edits):
+    path = write(COMMENTED)
+    project = load(path)
+    for edit in edits:
+        project.set_text(*edit)
+    project.save()
+    text = path.read_text(encoding="utf-8")
+    comments = [line[line.index("#"):] for line in COMMENTED.splitlines() if "#" in line]
+    assert [line[line.index("#"):] for line in text.splitlines() if "#" in line] == comments
+    assert load(path) == project
+    # Heading comments still come right before the scene or step they describe.
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    for heading, start in [("# ---- Scene 2 ----", "- image: a.png"), ("# ---- Scene 3 ----", "- image: b.png"),
+                           ("# ---- Scene 4 ----", "- image: c.png"), ("# step two", "- say:"), ("# the end", "fps:")]:
+        assert lines[lines.index(heading) + 1].startswith(start)
+
+
+@pytest.mark.parametrize("change", [lambda t: t, lambda t: t.replace("\n", "\r\n"), lambda t: "\ufeff" + t])
+def test_save_changes_only_the_edited_line(write, change):
+    path = write("")
+    before = change(DESIGN_EXAMPLE + COMMENTED.split("scenes:\n")[1].split("# the end")[0]).encode("utf-8")
+    path.write_bytes(before)
+    project = load(path)
+    project.save()
+    assert path.read_bytes() == before
+    project.set_text(1, None, "tagline", 'Say "hi" \\ 🎬')
+    project.save()
+    old, new = before.split(b"\n"), path.read_bytes().split(b"\n")
+    assert len(old) == len(new) and [n for n in range(len(old)) if old[n] != new[n]] == [9]
+    assert load(path) == project
+
+
+@pytest.mark.parametrize("scene", [
+    "{title: A}", "{title: A, tagline: }", "{title: A, duration: }", "{title: A, duration: , say: x}", "{title: A, say: , tagline: x}", "{image: a.png, subtitle: {}}",
+    "{image: a.png, steps: [{focus: [1, 2, 3, 4]}, {say: x}]}", "\n    image: a.png\n    steps:\n    - duration: 4",
+    "\n    image: a.png\n    say: >\n      folded\n      words", "\n    title: A\n    say:\n    tagline: x",
+    "\n    image: a.png\n    subtitle:\n      text: 'it''s'", "\n    image: a.png\n    say: plain\n      goes on",
+    "\n    title: A\n    subtitle: false",
+])
+def test_any_layout_can_be_edited_and_cleared(write, scene):
+    path = write(f"scenes:\n  - {scene}\n  - title: Next")
+    for value in ("New: #1, {x} 'y'", "Two\nlines", None, "Again"):
+        for field in ("say", "subtitle", "tagline"):
+            project = load(path)
+            if field != "tagline" or project.scenes[0].title:
+                project.set_text(1, 1, field, value)
+                project.save()
+                assert load(path) == project
+
+
+def test_text_shared_between_steps_is_refused(write):
+    path = write("scenes:\n  - title: &name A\n    say: *name\n")
+    project = load(path)
+    with pytest.raises(ValueError, match="in the file"):
+        project.set_text(1, None, "title", "B")
+    assert project.scenes[0].title == "A"

@@ -2,7 +2,7 @@ import time
 
 import pytest
 import ss2vid
-from video_helpers import CONFIG, GENERATE_PAGE, open_page, projects, texts  # noqa: F401
+from video_helpers import CONFIG, EDIT_PAGE, GENERATE_PAGE, open_page, projects, texts  # noqa: F401
 
 from lib.render_jobs import RenderJobs, get_jobs
 
@@ -109,3 +109,41 @@ def test_config_errors_disable_generating(projects):
     projects(text=CONFIG.replace("effect:", "efect:"))
     at = open_page(GENERATE_PAGE)
     assert not at.exception and at.error and at.button(key="generate").disabled
+
+
+def test_change_during_generating_makes_the_video_out_of_date(projects):
+    config = projects(text=CONFIG + "      - { duration: 20 }\n")
+    at = open_page(GENERATE_PAGE)
+    at.button(key="generate").click().run()
+    while get_jobs().latest().stage != "pictures":
+        time.sleep(0.02)
+    project = ss2vid.load(config)
+    project.set_text(1, None, "title", "Changed meanwhile")
+    project.save()
+    assert get_jobs().latest().status == "running"
+    assert wait(get_jobs()).status == "done"
+    at.run()
+    assert "out of date" in texts(at)
+    get_jobs.clear()  # as after restarting the app
+    assert "out of date" in texts(open_page(GENERATE_PAGE))
+
+
+def test_replaced_screenshot_with_an_old_date_makes_the_video_out_of_date(projects):
+    import os
+    config = projects()
+    at = open_page(GENERATE_PAGE)
+    at.button(key="generate").click().run()
+    wait(get_jobs())
+    at.run()
+    assert "out of date" not in texts(at)
+    os.utime(config.parent / "a.png", (1_000_000_000, 1_000_000_000))
+    at.run()
+    assert "out of date" in texts(at)
+
+
+def test_unsaved_edits_are_pointed_out(projects):
+    projects()
+    at = open_page(EDIT_PAGE)
+    at.text_input[0].set_value("Not saved").run()
+    at.switch_page(GENERATE_PAGE).run()
+    assert not at.exception and "unsaved" in texts(at)
