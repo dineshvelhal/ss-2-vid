@@ -24,8 +24,8 @@ def encode(frames: Iterable[bytes], size: tuple[int, int], fps: int, audio: Path
     if audio is not None:
         command += ["-i", str(audio), "-c:a", "aac", "-b:a", "192k"]
     # HD players expect the BT.709 colour standard. Without this, FFmpeg uses an older one and colours shift.
-    command += ["-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709",
-                "-color_trc", "bt709", "-color_range", "tv"]
+    command += ["-vf", "scale=out_color_matrix=bt709:out_range=tv,"
+                       "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"]
     command += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", str(out)]
 
     # Messages go to a file: a full pipe that nobody reads would stall FFmpeg.

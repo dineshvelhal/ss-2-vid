@@ -36,7 +36,7 @@ def test_colours_are_right_in_an_hd_player(tmp_path):
     colour = (239, 68, 68)
     encode([bytes(colour) * (320 * 180)] * 5, (320, 180), 5, None, tmp_path / "a.mp4")
     command = [ffmpeg_exe(), "-hide_banner", "-i", str(tmp_path / "a.mp4")]
-    assert "tv, bt709" in subprocess.run(command, capture_output=True, text=True).stderr
+    assert "(tv, bt709, " in subprocess.run(command, capture_output=True, text=True).stderr
     pixels = subprocess.run([*command, "-vf", "scale=in_color_matrix=bt709:in_range=tv", "-frames:v", "1",
                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
     assert max(abs(a - b) for a, b in zip(pixels[:3], colour)) <= 4
