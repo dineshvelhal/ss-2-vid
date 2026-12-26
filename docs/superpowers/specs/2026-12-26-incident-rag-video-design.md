@@ -11,6 +11,8 @@ The app is in `C:\DINESH\claude-ws\parquet_delta_lake_rag`, called "the app fold
 - A viewer sees a result in the first 25 seconds. The technical "why" comes after it.
 - 2 to 2½ minutes. The draft script below measured 2:08 with the Heart voice and blank pictures.
 - Four or five decisions, each shown where the ticket meets it. The article covers the rest.
+- The graph's execution path is shown for the filmed ticket, complete and readable, using the app's own flowchart. The user named this as
+  important.
 - Someone who doesn't write code can follow the story. An engineer finds nothing wrong in it.
 
 ## Not included
