@@ -6,7 +6,7 @@ effects, or a video being made. It should show someone who hasn't seen ss2vid wh
 
 ## Goals
 - One story: screenshots of a product become a narrated video. Features appear when the story needs them.
-- About 90 seconds, and no more than 100.
+- About 60 seconds. This script measured 57 seconds with the Heart voice and blank pictures.
 - Things hidden behind a click are shown as a "before" and an "after".
 
 ## Not included
@@ -28,24 +28,21 @@ All names and numbers in it are invented.
 | # | Picture | Narration | Effect |
 |---|---|---|---|
 | 1 | Title card: ss2vid, "Screenshots in, demo video out" | Meet ss2vid. It turns screenshots into narrated demo videos, just like this one. | |
-| 2 | `01-home` | Say you have a few screenshots of your product. Three steps turn them into a video. | highlight the three steps |
-| | | Everything runs on your own computer, so your work stays private. | highlight the banner |
-| 3 | `02-new-project`: dialog, filled in | Start a new project. Give it a name, and add your screenshots. | zoom, highlight the dialog |
-| 4 | `03-project`: all scenes closed | Each screenshot becomes a scene, after an opening title. | highlight the scene list |
-| | | The sidebar always shows which project you're working on. | zoom, highlight the sidebar box |
+| 2 | `01-home` | Three steps take you from screenshots to video, all on your own computer. | highlight the three steps |
+| 3 | `02-new-project`: dialog, filled in | Name your project, and add your screenshots. | zoom, highlight the dialog |
+| 4 | `03-project`: all scenes closed | Each screenshot becomes a scene. | highlight the scene list |
+| | | The sidebar always shows your current project. | zoom, highlight the sidebar box |
 | 5 | `04-scene`: one scene open | Open a scene to see exactly how it will look. | zoom, highlight the picture |
-| 6 | `05-words`: narration typed | Next, type what the voice should say. | blur, highlight the narration |
-| | | The preview adds it as a subtitle. | zoom, highlight the preview |
-| 7 | `06-effects`: effects and focus area filled in | Then guide the viewer's eye. Pick the effects, and the area that matters. | zoom, highlight the two fields |
-| | | The preview shows the result at once. | zoom, highlight the preview |
-| 8 | `07-generate`: config section closed | Before you generate, you can check the config file. | highlight the closed section |
-| 9 | `08-config`: config section open | Your whole video is described here, in plain text. | zoom, highlight the file |
-| 10 | `09-progress`: video being made | Now click once. The voice, effects and subtitles come together for you. | zoom, highlight the progress bar |
-| 11 | `10-ready`: finished video | Your video is ready to watch. | highlight the player |
-| | | Download it, along with a separate subtitle file. | zoom, highlight the downloads |
-| 12 | Title card: Your turn, "Take a few screenshots and run ss2vid" | Take a few screenshots, and make your own. | |
+| 6 | `05-words`: narration typed | Type what the voice should say, and it becomes the subtitle too. | blur, highlight the narration |
+| 7 | `06-effects`: effects and focus area filled in | Add effects to guide the viewer's eye. | zoom, highlight the two fields |
+| | | The preview updates at once. | zoom, highlight the preview |
+| 8 | `07-generate`: config section closed | Before you generate, open the config file. | highlight the closed section |
+| 9 | `08-config`: config section open | Your whole video is described there, in plain text. | zoom, highlight the file |
+| 10 | `09-progress`: video being made | Then click once, and it all comes together. | zoom, highlight the progress bar |
+| 11 | `10-ready`: finished video | Watch your video, or download it with its subtitles. | highlight the player and downloads |
+| 12 | Title card: Your turn, "Take a few screenshots and run ss2vid" | Now make your own. | |
 
-The voice is given "S S 2 vid" to say; the subtitle shows "ss2vid". Ten screenshots, seventeen narrated steps including both cards.
+The voice is given "S S 2 vid" to say; the subtitle shows "ss2vid". Ten screenshots, fourteen narrated steps including both cards.
 
 ## Result
 - The current four screenshots, `demo.yaml` and the video in `examples/demo-video` are replaced. The logo and the voice (Heart) stay.
@@ -54,6 +51,6 @@ The voice is given "S S 2 vid" to say; the subtitle shows "ss2vid". Ten screensh
 ## Done when
 - `ss2vid validate` reports no problems, and every still has been looked at.
 - No real names, email addresses or folder paths are visible.
-- The video is 80 to 100 seconds long. `tests/test_example.py` and all other tests pass.
+- The video is 50 to 65 seconds long. `tests/test_example.py` and all other tests pass.
 - Section 14 of the main design describes the new story.
 - The user has watched the video.
