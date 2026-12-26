@@ -1,6 +1,10 @@
 """Data classes and exceptions shared by the whole library."""
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
 
 class Ss2vidError(Exception):
     """Base class for every error the library raises on purpose."""
@@ -8,3 +12,101 @@ class Ss2vidError(Exception):
 
 class EncodeError(Ss2vidError):
     """FFmpeg could not produce the video."""
+
+
+class ConfigError(Ss2vidError):
+    """The project has problems; ``issues`` lists all of them."""
+
+    def __init__(self, issues: list[Issue]):
+        self.issues = issues
+        super().__init__("\n".join(issue.message for issue in issues))
+
+
+class ConfigChangedError(Ss2vidError):
+    """The config file changed on disk after it was loaded."""
+
+
+class VoiceError(Ss2vidError):
+    """The voice engine is missing, not ready or failed."""
+
+
+class RenderCancelled(Ss2vidError):
+    """The caller asked for the render to stop."""
+
+
+StepKey = tuple[int, int]  # (scene, step), counted from 1; a title card's only step is 1
+
+
+@dataclass(frozen=True)
+class Box:
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+@dataclass(frozen=True)
+class Issue:
+    level: Literal["error", "warning"]
+    message: str
+    scene: int | None = None
+    step: int | None = None
+    field: str | None = None
+
+
+@dataclass
+class Subtitle:
+    text: str | None = None  # None: use the narration
+    position: Literal["auto", "top", "bottom"] = "auto"
+    visible: bool = True
+
+
+@dataclass
+class Step:
+    say: str | None = None
+    focus: Box | None = None  # in pixels of the original screenshot
+    effects: tuple[str, ...] = ()
+    subtitle: Subtitle = field(default_factory=Subtitle)
+    duration: float | None = None
+
+
+@dataclass
+class Scene:
+    """A title card (``title``) or a screenshot (``image``)."""
+
+    title: str | None = None
+    tagline: str | None = None
+    image: Path | None = None
+    steps: list[Step] = field(default_factory=lambda: [Step()])
+
+
+@dataclass
+class Voice:
+    engine: str = "kokoro"
+    name: str | None = None
+    speed: float = 1.0
+
+
+@dataclass
+class Logo:
+    image: Path
+    corner: Literal["top-left", "top-right", "bottom-left", "bottom-right"] = "top-right"
+
+
+@dataclass
+class Style:
+    accent: str = "#3B82F6"
+    background: str = "#0F172A"
+    text: str = "#FFFFFF"
+    font: Path | None = None
+
+
+@dataclass
+class Project:
+    scenes: list[Scene]
+    output: Path = Path("demo.mp4")
+    size: tuple[int, int] = (1920, 1080)
+    fps: int = 30
+    voice: Voice = field(default_factory=Voice)
+    logo: Logo | None = None
+    style: Style = field(default_factory=Style)
