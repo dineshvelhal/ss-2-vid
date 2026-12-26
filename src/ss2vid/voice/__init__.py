@@ -90,7 +90,11 @@ def narrate(lines: Mapping[StepKey, str], voice: Voice, on_progress: Callable[[f
             partial = folder / f"{uuid.uuid4().hex}.part"
             try:
                 engine.synthesize(text, voice.name, voice.speed, partial)
-                partial.replace(path)
+                try:
+                    partial.replace(path)
+                except PermissionError:
+                    if not path.exists():  # otherwise another render just made the same clip and is reading it
+                        raise
             finally:
                 partial.unlink(missing_ok=True)
         with wave.open(str(path), "rb") as w:

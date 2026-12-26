@@ -63,3 +63,16 @@ def test_default_cache_is_in_the_home_folder(monkeypatch, tmp_path):
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
     assert cache_dir() == tmp_path / ".cache" / "ss2vid"
+
+
+def test_line_finished_by_another_render_is_reused(counting, monkeypatch):
+    """Windows refuses to replace a clip that another render just made and is reading."""
+    original = counting.synthesize
+
+    def synthesize(text, name, speed, out):
+        original(text, name, speed, out)
+        monkeypatch.setattr(type(out), "replace", lambda self, target: (target.write_bytes(self.read_bytes()),
+                                                                        (_ for _ in ()).throw(PermissionError()))[1])
+
+    monkeypatch.setattr(counting, "synthesize", synthesize)
+    assert narrate({(1, 1): "one two three four five"}, Voice("counting"))[(1, 1)].length == pytest.approx(2, abs=0.01)
