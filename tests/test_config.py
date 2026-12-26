@@ -1,0 +1,189 @@
+import pytest
+
+from ss2vid.config import load
+from ss2vid.models import Box, ConfigChangedError, ConfigError, Project, Scene, Step, Subtitle
+
+DESIGN_EXAMPLE = """\
+output: demo.mp4
+size: [1920, 1080]
+fps: 30
+voice: { engine: kokoro, name: af_heart, speed: 1.0 }
+logo: { image: logo.png, corner: top-right }        # optional
+style: { accent: "#3B82F6", background: "#0F172A", text: "#FFFFFF", font: null }
+
+scenes:
+  - title: "ss2vid"
+    tagline: "Screenshots in, demo video out"
+    say: "Here's how to turn screenshots into a demo."
+
+  - image: 02-project.png
+    steps:
+      - say: "Every scene is listed in order."
+        focus: [100, 200, 600, 300]
+        effect: highlight
+      - say: "Focus areas are marked for you."
+        focus: [900, 120, 200, 50]
+        effect: [zoom, highlight]
+        subtitle: { text: "Focus areas are marked", position: top }
+
+  - image: 03-generate.png          # short form: one step
+    say: "One click makes the video."
+    focus: [820, 410, 240, 60]
+    effect: zoom
+"""
+
+
+@pytest.fixture
+def write(tmp_path):
+    def _write(text):
+        path = tmp_path / "demo.yaml"
+        path.write_text(text, encoding="utf-8")
+        return path
+    return _write
+
+
+def test_loads_the_design_example(write, tmp_path):
+    project = load(write(DESIGN_EXAMPLE))
+    title, listed, generate = project.scenes
+    assert title.title == "ss2vid" and title.tagline == "Screenshots in, demo video out" and len(title.steps) == 1
+    assert title.steps[0].say == "Here's how to turn screenshots into a demo."
+    assert listed.image == tmp_path / "02-project.png"
+    assert listed.steps[0].effects == ("highlight",)
+    assert listed.steps[1].effects == ("zoom", "highlight")
+    assert listed.steps[1].subtitle == Subtitle("Focus areas are marked", "top")
+    assert generate.steps == [Step("One click makes the video.", Box(820, 410, 240, 60), ("zoom",))]
+    assert project.output == tmp_path / "demo.mp4" and project.logo.image == tmp_path / "logo.png"
+    assert project.voice.name == "af_heart" and project.size == (1920, 1080)
+
+
+@pytest.mark.parametrize("yaml, message", [
+    ("scenes: []", "at least one scene"),
+    ("fps: 30", "at least one scene"),
+    ("- a", "settings"),
+    ("scenes: [{title: A, image: a.png}]", "either title or image"),
+    ("scenes: [{say: hello}]", "either title or image"),
+    ("scenes: [{image: a.png, say: x, steps: [{say: y}]}]", "either steps or"),
+    ("scenes: [{image: a.png, steps: []}]", "at least one step"),
+    ("scenes: [{title: A, focus: [1, 1, 1, 1]}]", "title card"),
+    ("scenes: [{image: a.png, efect: zoom}]", "did you mean 'effect'"),
+    ("scens: []\nscenes: [{title: A}]", "did you mean 'scenes'"),
+    ("scenes: [{image: a.png, effect: spin, focus: [1,1,1,1]}]", "zoom, highlight, blur"),
+    ("scenes: [{image: a.png, effect: zoom}]", "needs a focus"),
+    ("scenes: [{image: a.png, focus: [1, 2, 3]}]", "x, y, width, height"),
+    ("scenes: [{image: a.png, focus: [1, 2, 0, 5]}]", "x, y, width, height"),
+    ("scenes: [{title: A, subtitle: Hello}]", "tagline"),
+    ("scenes: [{image: a.png, subtitle: {position: left}}]", "auto, top, bottom"),
+    ("scenes: [{image: a.png, duration: -1}]", "duration"),
+    ("scenes: [{image: a.png, say: [a]}]", "must be text"),
+    ("size: [1080, 1920]\nscenes: [{title: A}]", "landscape 16:9"),
+    ("size: [321, 181]\nscenes: [{title: A}]", "even"),
+    ("fps: 0\nscenes: [{title: A}]", "fps"),
+    ("style: {accent: bluish}\nscenes: [{title: A}]", "#RRGGBB"),
+    ("voice: {speed: 9}\nscenes: [{title: A}]", "0.5 and 2"),
+    ("logo: {corner: top-left}\nscenes: [{title: A}]", "image"),
+    ("scenes: [{title: A}", "line"),
+])
+def test_structural_errors(write, yaml, message):
+    with pytest.raises(ConfigError) as e:
+        load(write(yaml))
+    assert any(message in issue.message for issue in e.value.issues), str(e.value)
+
+
+def test_missing_config(tmp_path):
+    with pytest.raises(ConfigError, match="not found"):
+        load(tmp_path / "nope.yaml")
+
+
+def test_reports_all_problems_at_once(write):
+    with pytest.raises(ConfigError) as e:
+        load(write("scenes:\n  - {image: a.png, effect: spin}\n  - {image: b.png, steps: [{say: ok}, {effect: zoom}]}"))
+    assert {(i.scene, i.step) for i in e.value.issues} >= {(1, 1), (2, 2)}
+    assert any(i.message.startswith("Scene 2, step 2: ") for i in e.value.issues)
+
+
+def test_blank_say_means_no_narration(write):
+    assert load(write('scenes: [{title: A, say: "  "}]')).scenes[0].steps[0].say is None
+
+
+def test_edit_keeps_comments_order_and_unicode(write):
+    path = write('# keep me\nscenes:\n  - title: "Café “demo” 🎬"   # and me\n    say: old\n')
+    project = load(path)
+    project.set_text(1, 1, "say", "naïve – new")
+    project.save()
+    text = path.read_text(encoding="utf-8")
+    assert "# keep me" in text and "# and me" in text and "Café “demo” 🎬" in text
+    assert load(path).scenes[0].steps[0].say == "naïve – new"
+
+
+def test_edits_reach_steps_and_short_form(write):
+    path = write(DESIGN_EXAMPLE)
+    project = load(path)
+    project.set_text(2, 2, "say", "Second")
+    project.set_text(2, 1, "subtitle", "Shown instead")
+    project.set_text(3, 1, "say", "")
+    project.set_text(1, None, "tagline", None)
+    project.save()
+    again = load(path)
+    assert again.scenes[1].steps[1].say == "Second"
+    assert again.scenes[1].steps[0].subtitle.text == "Shown instead"
+    assert again.scenes[2].steps[0].say is None and again.scenes[0].tagline is None
+    assert again == project
+
+
+def test_save_refuses_when_file_changed(write):
+    path = write("scenes: [{title: A}]")
+    project = load(path)
+    path.write_text("scenes: [{title: Outside}]", encoding="utf-8")
+    project.set_text(1, None, "title", "Mine")
+    with pytest.raises(ConfigChangedError):
+        project.save()
+    assert "Outside" in path.read_text(encoding="utf-8")
+
+
+def test_saving_twice_works(write):
+    path = write("scenes: [{title: A}]")
+    project = load(path)
+    for title in ("B", "C"):
+        project.set_text(1, None, "title", title)
+        project.save()
+    assert load(path).scenes[0].title == "C"
+
+
+def test_clearing_subtitle_restores_default(write):
+    path = write("scenes: [{image: a.png, say: hi, subtitle: {text: x, position: top}}]")
+    project = load(path)
+    project.set_text(1, 1, "subtitle", "")
+    project.save()
+    assert load(path).scenes[0].steps[0].subtitle == Subtitle(None, "top")
+
+
+def test_subtitle_text_shows_a_hidden_subtitle(write):
+    path = write("scenes: [{image: a.png, say: hi, subtitle: false}]")
+    project = load(path)
+    assert not project.scenes[0].steps[0].subtitle.visible
+    project.set_text(1, 1, "subtitle", "")
+    assert not project.scenes[0].steps[0].subtitle.visible
+    project.set_text(1, 1, "subtitle", "Hello")
+    project.save()
+    assert load(path).scenes[0].steps[0].subtitle == Subtitle("Hello")
+
+
+def test_invalid_edits_are_rejected(write):
+    project = load(write(DESIGN_EXAMPLE))
+    for args in [(1, None, "title", " "), (2, None, "title", "x"), (9, 1, "say", "x"), (2, 3, "say", "x"),
+                 (1, 1, "nope", "x")]:
+        with pytest.raises(ValueError):
+            project.set_text(*args)
+
+
+def test_project_built_in_python_can_be_saved(tmp_path):
+    project = Project([Scene(title="Hi"), Scene(image=tmp_path / "a.png", steps=[
+        Step("One", Box(1, 2, 3, 4), ("zoom", "blur"), Subtitle(position="top"), 4.0), Step(subtitle=Subtitle(visible=False))])],
+        output=tmp_path / "demo.mp4")
+    with pytest.raises(ValueError):
+        project.save()
+    project.set_text(1, None, "title", "Hello")
+    project.save(tmp_path / "new.yaml")
+    assert load(tmp_path / "new.yaml") == project
+    assert "a.png" in (tmp_path / "new.yaml").read_text(encoding="utf-8")
+    assert str(tmp_path) not in (tmp_path / "new.yaml").read_text(encoding="utf-8")

@@ -1,0 +1,394 @@
+"""Read, edit and write project config files."""
+from __future__ import annotations
+
+import difflib
+import hashlib
+import io
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ruamel.yaml import YAML
+from ruamel.yaml.error import MarkedYAMLError, YAMLError
+
+from .models import (Box, ConfigChangedError, ConfigError, Issue, Logo, Project, Scene, Step, Style, Subtitle, Voice)
+
+EFFECTS = ("zoom", "highlight", "blur")
+POSITIONS = ("auto", "top", "bottom")
+CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
+PROJECT_KEYS = ("output", "size", "fps", "voice", "logo", "style", "scenes")
+CARD_STEP_KEYS = ("say", "subtitle", "duration")
+STEP_KEYS = ("say", "focus", "effect", "subtitle", "duration")
+
+
+@dataclass
+class _Source:
+    path: Path
+    document: Any
+    digest: str
+
+
+def _yaml() -> YAML:
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    yaml.width = 10_000  # never re-wrap long narration
+    return yaml
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+# ---------------------------------------------------------------- reading
+
+def load(path: str | Path) -> Project:
+    """Read a config file. Raises ConfigError listing every problem found."""
+    path = Path(path).resolve()
+    try:
+        data = path.read_bytes()
+        document = _yaml().load(data.decode("utf-8-sig"))
+    except FileNotFoundError:
+        raise ConfigError([Issue("error", f"Config file not found: {path}")]) from None
+    except OSError as e:
+        raise ConfigError([Issue("error", f"Config file can't be read: {path} ({e.strerror})")]) from e
+    except UnicodeDecodeError as e:
+        raise ConfigError([Issue("error", f"{path.name} is not saved as UTF-8 text.")]) from e
+    except YAMLError as e:
+        raise ConfigError([Issue("error", _yaml_problem(path, e))]) from e
+    reader = _Reader(path.parent)
+    project = reader.project(document)
+    if reader.issues:
+        raise ConfigError(reader.issues)
+    project._source = _Source(path, document, _digest(data))
+    return project
+
+
+def _yaml_problem(path: Path, error: YAMLError) -> str:
+    if isinstance(error, MarkedYAMLError) and error.problem_mark:
+        return f"{path.name} is not valid YAML at line {error.problem_mark.line + 1}: {error.problem}"
+    return f"{path.name} is not valid YAML (line unknown): {error}"
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+class _Reader:
+    """Turns the YAML document into a Project, collecting problems instead of stopping at the first."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self.issues: list[Issue] = []
+        self.where: tuple[int | None, int | None] = (None, None)
+
+    def problem(self, message: str, field: str | None = None) -> None:
+        scene, step = self.where
+        prefix = f"Scene {scene}, step {step}: " if step else f"Scene {scene}: " if scene else ""
+        self.issues.append(Issue("error", prefix + message, scene, step, field))
+
+    def keys(self, data: dict, allowed: tuple[str, ...], what: str) -> None:
+        for key in data:
+            if key not in allowed:
+                close = difflib.get_close_matches(str(key), allowed, 1)
+                hint = f"did you mean '{close[0]}'?" if close else f"allowed: {', '.join(allowed)}."
+                self.problem(f"unknown setting '{key}' in {what}; {hint}", str(key))
+
+    def section(self, data: dict, name: str, allowed: tuple[str, ...]) -> dict:
+        value = data.get(name)
+        if value is None:
+            return {}
+        if not isinstance(value, dict):
+            self.problem(f"{name} must be a group of settings: {', '.join(allowed)}.", name)
+            return {}
+        self.keys(value, allowed, name)
+        return value
+
+    def text(self, data: dict, key: str) -> str | None:
+        value = data.get(key)
+        if value is None:
+            return None
+        if not (isinstance(value, str) or _is_number(value)):
+            self.problem(f"{key} must be text. Put it in quotes.", key)
+            return None
+        return str(value).strip() or None
+
+    def choice(self, data: dict, key: str, options: tuple[str, ...], default: str) -> Any:
+        value = data.get(key, default)
+        if value not in options:
+            self.problem(f"{key} must be one of: {', '.join(options)}.", key)
+            return default
+        return value
+
+    def path(self, data: dict, key: str) -> Path | None:
+        value = self.text(data, key)
+        return Path(os.path.normpath(self.folder / value)) if value else None
+
+    def project(self, data: Any) -> Project:
+        if not isinstance(data, dict):
+            self.problem("The config must be a list of settings such as 'scenes:'.")
+            return Project([])
+        self.keys(data, PROJECT_KEYS, "the config")
+        project = Project([], self.path(data, "output") or self.folder / "demo.mp4")
+        self.read_size(data, project)
+        fps = data.get("fps", project.fps)
+        if isinstance(fps, int) and not isinstance(fps, bool) and 1 <= fps <= 60:
+            project.fps = fps
+        else:
+            self.problem("fps must be a whole number from 1 to 60.", "fps")
+        project.voice = self.read_voice(data)
+        project.logo = self.read_logo(data)
+        project.style = self.read_style(data)
+        scenes = data.get("scenes")
+        if not isinstance(scenes, list) or not scenes:
+            self.problem("The config needs at least one scene under 'scenes'.", "scenes")
+            return project
+        for number, scene in enumerate(scenes, start=1):
+            self.where = (number, None)
+            project.scenes.append(self.scene(number, scene))
+        self.where = (None, None)
+        return project
+
+    def read_size(self, data: dict, project: Project) -> None:
+        size = data.get("size", project.size)
+        if not (isinstance(size, (list, tuple)) and len(size) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in size)
+                and abs(size[0] / size[1] - 16 / 9) < 0.01):
+            self.problem("size must be [width, height] in a landscape 16:9 shape, such as [1920, 1080].", "size")
+        elif size[0] % 2 or size[1] % 2:
+            self.problem("size needs an even width and height, such as [1920, 1080].", "size")
+        else:
+            project.size = (int(size[0]), int(size[1]))
+
+    def read_voice(self, data: dict) -> Voice:
+        section = self.section(data, "voice", ("engine", "name", "speed"))
+        speed = section.get("speed", 1.0)
+        if not _is_number(speed) or not 0.5 <= speed <= 2:
+            self.problem("voice speed must be a number between 0.5 and 2.", "voice")
+            speed = 1.0
+        return Voice(self.text(section, "engine") or "kokoro", self.text(section, "name"), float(speed))
+
+    def read_logo(self, data: dict) -> Logo | None:
+        if data.get("logo") is None:
+            return None
+        section = self.section(data, "logo", ("image", "corner"))
+        image = self.path(section, "image")
+        if image is None:
+            self.problem("logo needs an image, such as logo: { image: logo.png }.", "logo")
+            return None
+        return Logo(image, self.choice(section, "corner", CORNERS, "top-right"))
+
+    def read_style(self, data: dict) -> Style:
+        section = self.section(data, "style", ("accent", "background", "text", "font"))
+        style = Style(font=self.path(section, "font"))
+        for name in ("accent", "background", "text"):
+            value = section.get(name)
+            if value is None:
+                continue
+            if isinstance(value, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+                setattr(style, name, str(value))
+            else:
+                self.problem(f'style {name} must be a colour written as "#RRGGBB", in quotes.', name)
+        return style
+
+    def scene(self, number: int, data: Any) -> Scene:
+        if not isinstance(data, dict):
+            self.problem("a scene must be a group of settings starting with title or image.")
+            return Scene()
+        if ("title" in data) == ("image" in data):
+            self.problem("a scene needs either title or image, and not both.")
+            return Scene()
+        if "title" in data:
+            stray = [key for key in ("steps", "focus", "effect") if key in data]
+            if stray:
+                self.problem(f"a title card can't have {' or '.join(stray)}.", stray[0])
+            self.keys({k: v for k, v in data.items() if k not in stray}, ("title", "tagline", *CARD_STEP_KEYS),
+                      "a title card")
+            title = self.text(data, "title")
+            if title is None:
+                self.problem("title is empty.", "title")
+            return Scene(title, self.text(data, "tagline"), None, [self.step(number, 1, data, check_keys=False)])
+
+        image = self.path(data, "image")
+        if image is None:
+            self.problem("image is empty.", "image")
+        if "steps" not in data:
+            self.keys(data, ("image", "steps", *STEP_KEYS), "a scene")
+            return Scene(image=image, steps=[self.step(number, 1, data, check_keys=False)])
+        if any(key in data for key in STEP_KEYS):
+            self.problem(f"use either steps or {', '.join(STEP_KEYS)} directly on the scene, not both.", "steps")
+        else:
+            self.keys(data, ("image", "steps"), "a scene")
+        if not isinstance(data["steps"], list) or not data["steps"]:
+            self.problem("steps needs at least one step.", "steps")
+            return Scene(image=image)
+        return Scene(image=image, steps=[self.step(number, n, s) for n, s in enumerate(data["steps"], start=1)])
+
+    def step(self, scene: int, number: int, data: Any, check_keys: bool = True) -> Step:
+        self.where = (scene, number)
+        try:
+            if not isinstance(data, dict):
+                self.problem("a step must be a group of settings such as say and focus.")
+                return Step()
+            if check_keys:
+                self.keys(data, STEP_KEYS, "a step")
+            return Step(self.text(data, "say"), self.focus(data), self.effects(data), self.subtitle(data),
+                        self.duration(data))
+        finally:
+            self.where = (scene, None)
+
+    def focus(self, data: dict) -> Box | None:
+        value = data.get("focus")
+        if value is None:
+            return None
+        if (isinstance(value, list) and len(value) == 4 and all(_is_number(v) for v in value)
+                and value[2] > 0 and value[3] > 0):
+            return Box(*value)
+        self.problem("focus must be [x, y, width, height] in screenshot pixels, with a width and height above 0.",
+                     "focus")
+        return None
+
+    def effects(self, data: dict) -> tuple[str, ...]:
+        value = data.get("effect")
+        if value is None:
+            return ()
+        names = list(value) if isinstance(value, list) else [value]
+        if any(name not in EFFECTS for name in names):
+            self.problem(f"effect must be one or more of: {', '.join(EFFECTS)}.", "effect")
+            return ()
+        if names and data.get("focus") is None:
+            self.problem(f"effect {names[0]} needs a focus area.", "focus")
+        return tuple(str(name) for name in names)
+
+    def subtitle(self, data: dict) -> Subtitle:
+        value = data.get("subtitle")
+        if value is None or value is True:
+            return Subtitle()
+        if value is False:
+            return Subtitle(visible=False)
+        if not isinstance(value, dict):
+            hint = " For a title card's second line, use tagline." if "title" in data else ""
+            self.problem(f"subtitle must be false or {{ text: ..., position: ... }}.{hint}", "subtitle")
+            return Subtitle()
+        self.keys(value, ("text", "position"), "subtitle")
+        return Subtitle(self.text(value, "text"), self.choice(value, "position", POSITIONS, "auto"))
+
+    def duration(self, data: dict) -> float | None:
+        value = data.get("duration")
+        if value is None:
+            return None
+        if not _is_number(value) or value <= 0:
+            self.problem("duration must be a number of seconds above 0.", "duration")
+            return None
+        return float(value)
+
+
+# ---------------------------------------------------------------- editing
+
+def set_text(project: Project, scene: int, step: int | None, field: str, value: str | None) -> None:
+    value = (value or "").strip() or None
+    if field not in ("title", "tagline", "say", "subtitle"):
+        raise ValueError(f"'{field}' is not a text field. Use title, tagline, say or subtitle.")
+    if not 1 <= scene <= len(project.scenes):
+        raise ValueError(f"There is no scene {scene}; the project has {len(project.scenes)}.")
+    target = project.scenes[scene - 1]
+    node = project._source.document["scenes"][scene - 1] if project._source else {}
+
+    if field in ("title", "tagline"):
+        if target.title is None:
+            raise ValueError(f"Scene {scene} is a screenshot, so it has no {field}.")
+        if field == "title" and value is None:
+            raise ValueError("A title card needs a title.")
+        setattr(target, field, value)
+        _put(node, field, value)
+        return
+
+    if step is None or not 1 <= step <= len(target.steps):
+        raise ValueError(f"There is no step {step} in scene {scene}; it has {len(target.steps)}.")
+    item = target.steps[step - 1]
+    if "steps" in node:
+        node = node["steps"][step - 1]
+    if field == "say":
+        item.say = value
+        _put(node, "say", value)
+    elif value is not None or item.subtitle.visible:
+        item.subtitle.text = value
+        item.subtitle.visible = True
+        _put(node, "subtitle", _subtitle_data(item.subtitle))
+
+
+def _put(node: dict, key: str, value: Any) -> None:
+    if value is None:
+        node.pop(key, None)
+    else:
+        node[key] = value
+
+
+# ---------------------------------------------------------------- writing
+
+def save(project: Project, path: str | Path | None = None) -> None:
+    source = project._source
+    if path is None and source is None:
+        raise ValueError("This project was not loaded from a file. Give save() a path.")
+    path = Path(path).resolve() if path is not None else source.path
+    if source is not None and path == source.path:
+        if not path.exists() or _digest(path.read_bytes()) != source.digest:
+            raise ConfigChangedError(f"{path.name} was changed by something else after it was opened. "
+                                     "Reload it, then make your edits again.")
+        document = source.document
+    else:
+        document = _document(project, path.parent)
+    buffer = io.BytesIO()
+    _yaml().dump(document, buffer)
+    data = buffer.getvalue()
+    partial = path.with_name(path.name + ".part")
+    try:
+        partial.write_bytes(data)
+        partial.replace(path)
+    finally:
+        partial.unlink(missing_ok=True)
+    project._source = _Source(path, document, _digest(data))
+
+
+def _document(project: Project, folder: Path) -> dict:
+    """The whole project as plain data, leaving out anything at its default."""
+    def relative(path: Path) -> str:
+        try:
+            return Path(os.path.relpath(Path(path).resolve(), folder)).as_posix()
+        except ValueError:  # another drive
+            return str(path)
+
+    def compact(data: dict) -> dict:
+        return {key: value for key, value in data.items() if value is not None}
+
+    def step_data(step: Step) -> dict:
+        focus = step.focus and [step.focus.x, step.focus.y, step.focus.w, step.focus.h]
+        return compact({"say": step.say, "focus": focus, "effect": list(step.effects) or None,
+                        "subtitle": _subtitle_data(step.subtitle), "duration": step.duration})
+
+    style, voice, logo = project.style, project.voice, project.logo
+    data = {
+        "output": relative(project.output), "size": list(project.size), "fps": project.fps,
+        "voice": compact({"engine": voice.engine, "name": voice.name, "speed": voice.speed}),
+        "logo": logo and {"image": relative(logo.image), "corner": logo.corner},
+        "style": compact({"accent": style.accent, "background": style.background, "text": style.text,
+                          "font": style.font and relative(style.font)}),
+        "scenes": [
+            compact({"title": scene.title, "tagline": scene.tagline, **step_data(scene.steps[0])})
+            if scene.title is not None else
+            {"image": relative(scene.image), "steps": [step_data(step) for step in scene.steps]}
+            for scene in project.scenes],
+    }
+    return compact(data)
+
+
+def _subtitle_data(subtitle: Subtitle) -> dict | bool | None:
+    if not subtitle.visible:
+        return False
+    data = {}
+    if subtitle.text is not None:
+        data["text"] = subtitle.text
+    if subtitle.position != "auto":
+        data["position"] = subtitle.position
+    return data or None

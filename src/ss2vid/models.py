@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 
 class Ss2vidError(Exception):
@@ -110,3 +110,18 @@ class Project:
     voice: Voice = field(default_factory=Voice)
     logo: Logo | None = None
     style: Style = field(default_factory=Style)
+    # Where the project was loaded from, kept so that saving preserves comments and spots outside changes.
+    _source: Any = field(default=None, repr=False, compare=False)
+
+    def set_text(self, scene: int, step: int | None, field: str, value: str | None) -> None:
+        """Change ``title``, ``tagline``, ``say`` or ``subtitle``. ``step`` is ignored for the first two."""
+        from .config import set_text
+        set_text(self, scene, step, field, value)
+
+    def save(self, path: str | Path | None = None) -> None:
+        """Write text edits back to the loaded file, or the whole project to ``path``.
+
+        Saving back changes only what ``set_text`` changed. After changing other attributes, pass a new ``path``.
+        """
+        from .config import save
+        save(self, path)
