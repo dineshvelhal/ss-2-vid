@@ -101,3 +101,51 @@ def test_guest_has_no_edit_page(projects):
     projects()
     with pytest.raises(ValueError):
         open_page(EDIT_PAGE, "GUEST")
+
+
+def effects(at):
+    return next(w for w in at.multiselect if w.label == "Effects")
+
+
+def test_effects_and_focus_are_edited_and_saved(projects):
+    config = projects()
+    at = choose(open_page(EDIT_PAGE), 2, 1)
+    assert effects(at).value == ["highlight"] and field(at, "Focus area").value == "400, 200, 600, 300"
+    before = image(at)
+    effects(at).set_value(["zoom", "blur"]).run()
+    field(at, "Focus area").set_value("focus: [100, 50, 640, 360]").run()  # as copied by ss2vid mark
+    assert not at.exception and not at.error and image(at) != before
+    at.button(key="save").click().run()
+    text = config.read_text(encoding="utf-8")
+    assert "[zoom, blur]" in text and "focus: [100, 50, 640, 360]" in text and "# my notes" in text
+
+
+def test_effects_can_be_added_and_removed(projects):
+    config = projects()
+    at = choose(open_page(EDIT_PAGE), 2, 2)
+    effects(at).set_value(["zoom"]).run()
+    assert "needs a focus area" in at.error[0].value and at.button(key="save").disabled
+    field(at, "Focus area").set_value("10, 20, 640, 360").run()
+    assert not at.error
+    choose(at, 2, 1)
+    effects(at).set_value([]).run()
+    field(at, "Focus area").set_value("").run()
+    at.button(key="save").click().run()
+    lines = config.read_text(encoding="utf-8").splitlines()
+    assert "effect" not in lines[-2] and "focus" not in lines[-2]
+    assert "effect: zoom" in lines[-1] and "focus: [10, 20, 640, 360]" in lines[-1]
+
+
+@pytest.mark.parametrize("text", ["1, 2, 3", "left side", "1200, 0, 500, 100", "0, 0, 0, 10", "nan, 0, 1, 1"])
+def test_wrong_focus_area_is_explained_and_not_saved(projects, text):
+    config = projects()
+    saved = config.read_bytes()
+    at = choose(open_page(EDIT_PAGE), 2, 1)
+    field(at, "Focus area").set_value(text).run()
+    assert not at.exception and at.error and at.button(key="save").disabled and config.read_bytes() == saved
+
+
+def test_title_card_has_no_effect_fields(projects):
+    projects()
+    at = open_page(EDIT_PAGE)
+    assert not at.multiselect

@@ -14,7 +14,7 @@ login_page = st.Page("app_pages/home/login_page.py", title="Login", icon=icons.L
 project_page = st.Page("app_pages/video/project_page.py", title="Project", icon=icons.PROJECT_ICON,
                        help="See every scene of a video project")
 edit_text_page = st.Page("app_pages/video/edit_text_page.py", title="Edit text", icon=icons.EDIT_TEXT_ICON,
-                         help="Change titles, narration and subtitles")
+                         help="Change titles, narration, subtitles and effects")
 generate_page = st.Page("app_pages/video/generate_page.py", title="Generate", icon=icons.GENERATE_ICON,
                         help="Make the video, watch it and download it")
 

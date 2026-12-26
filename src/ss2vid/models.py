@@ -1,6 +1,7 @@
 """Data classes and exceptions shared by the whole library."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -118,10 +119,18 @@ class Project:
         from .config import set_text
         set_text(self, scene, step, field, value)
 
-    def save(self, path: str | Path | None = None) -> None:
-        """Write text edits back to the loaded file, or the whole project to ``path``.
+    def set_effects(self, scene: int, step: int, effects: Iterable[str], focus: Box | None) -> None:
+        """Set a screenshot step's effects ("zoom", "highlight", "blur") and the focus area they apply to.
 
-        Saving back changes only what ``set_text`` changed. After changing other attributes, pass a new ``path``.
+        Raises ValueError, changing nothing, if an effect has no focus area or the area is outside the screenshot.
+        """
+        from .config import set_effects
+        set_effects(self, scene, step, effects, focus)
+
+    def save(self, path: str | Path | None = None) -> None:
+        """Write edits back to the loaded file, or the whole project to ``path``.
+
+        Saving back changes only what ``set_text`` and ``set_effects`` changed. After changing other attributes, pass a new ``path``.
         """
         from .config import save
         save(self, path)

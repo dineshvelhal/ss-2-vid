@@ -81,5 +81,20 @@ def small(image):
     return image
 
 
+def focus_text(focus: ss2vid.Box | None) -> str:
+    return f"{focus.x:.10g}, {focus.y:.10g}, {focus.w:.10g}, {focus.h:.10g}" if focus else ""
+
+
+def parse_focus(text: str) -> ss2vid.Box | None:
+    """Read "x, y, width, height", or the whole line that ss2vid mark copies. Blank means no focus area."""
+    numbers = text.strip().removeprefix("focus:").strip().removeprefix("[").removesuffix("]")
+    if not numbers.strip():
+        return None
+    try:
+        return ss2vid.Box(*(float(n) for n in numbers.split(",")))
+    except (TypeError, ValueError):
+        raise ValueError("The focus area must be four numbers: x, y, width, height.") from None
+
+
 def scene_name(scene: ss2vid.Scene) -> str:
     return "Title card" if scene.title is not None else scene.image.name

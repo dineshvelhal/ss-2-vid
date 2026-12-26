@@ -11,15 +11,13 @@ from ruamel.yaml import YAML
 from ruamel.yaml.nodes import MappingNode, Node, ScalarNode
 
 # A new line goes after the first of these that the scene or step has.
-AFTER = {"tagline": ("title",), "say": ("tagline", "title", "image"), "subtitle": ("say", "tagline", "title", "image")}
+AFTER = {"focus": ("say", "image"), "effect": ("focus", "say", "image"),
+         "tagline": ("title",), "say": ("tagline", "title", "image"), "subtitle": ("say", "tagline", "title", "image")}
 
 
 def edit_text(text: str, scene: int, step: int | None, field: str, value: str | None) -> str:
     """``text`` with one title, tagline, say or subtitle changed. None clears it."""
-    node = _child(YAML().compose(text), "scenes").value[scene - 1]
-    steps = _child(node, "steps")
-    if step is not None and steps is not None:
-        node = steps.value[step - 1]
+    node = _find(text, scene, step)
     if field != "subtitle":
         return _set(text, node, field, None if value is None else _quoted(value))
 
@@ -28,10 +26,22 @@ def edit_text(text: str, scene: int, step: int | None, field: str, value: str | 
         return text if value is None else _set(text, node, field, f"{{ text: {_quoted(value)} }}")
     if value is not None:
         return _set(text, subtitle, "text", _quoted(value))
-    start, end = subtitle.start_mark.index, _end(text, subtitle)
+    name = next(name for name, _ in node.value if name.value == "subtitle")
+    start, end = name.end_mark.index, _end(text, subtitle)
     if len(subtitle.value) == 1 and "#" not in text[start:end]:
         return _set(text, node, "subtitle", None)
     return _set(text, subtitle, "text", None)
+
+
+def edit_step(text: str, scene: int, step: int, key: str, value: str | None) -> str:
+    """``text`` with one step setting replaced by ``value``, written as YAML. None removes the setting."""
+    return _set(text, _find(text, scene, step), key, value)
+
+
+def _find(text: str, scene: int, step: int | None) -> MappingNode:
+    node = _child(YAML().compose(text), "scenes").value[scene - 1]
+    steps = _child(node, "steps")
+    return node if step is None or steps is None else steps.value[step - 1]
 
 
 def _child(node: MappingNode, key: str) -> Node | None:
@@ -52,6 +62,8 @@ def _set(text: str, node: MappingNode, key: str, new: str | None) -> str:
     colon = text.index(":", name.end_mark.index) + 1
     start = colon if _is_empty(value) else value.start_mark.index
     end = _pair_end(text, name, value)
+    if not isinstance(value, ScalarNode) and "#" in text[start if new is not None else colon:end]:
+        raise ValueError("Changing this would remove a comment.")
     if new is not None:
         return text[:start] + (" " if start == colon else "") + new + text[end:]
     if node.flow_style:

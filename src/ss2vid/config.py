@@ -5,16 +5,18 @@ import codecs
 import difflib
 import hashlib
 import io
+import math
 import os
 import re
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from ruamel.yaml import YAML
 from ruamel.yaml.error import MarkedYAMLError, YAMLError
 
-from .edit import edit_text
+from .edit import edit_step, edit_text
 from .models import (Box, ConfigChangedError, ConfigError, Issue, Logo, Project, Scene, Step, Style, Subtitle, Voice)
 
 EFFECTS = ("zoom", "highlight", "blur")
@@ -310,8 +312,50 @@ def set_text(project: Project, scene: int, step: int | None, field: str, value: 
     elif step is None or not 1 <= step <= len(target.steps):
         raise ValueError(f"There is no step {step} in scene {scene}; it has {len(target.steps)}.")
     if project._source:
-        project._source.text = _edit_source(project._source, scene, step, field, value)
+        project._source.text = _edit_source(
+            project._source, scene, field, lambda expected: _apply(expected, step, field, value),
+            lambda text: edit_text(text, scene, step, field, value))
     _apply(target, step, field, value)
+
+
+def set_effects(project: Project, scene: int, step: int, effects: Iterable[str], focus: Box | None) -> None:
+    effects = tuple(dict.fromkeys(effects))
+    if not 1 <= scene <= len(project.scenes):
+        raise ValueError(f"There is no scene {scene}; the project has {len(project.scenes)}.")
+    target = project.scenes[scene - 1]
+    if target.title is not None:
+        raise ValueError(f"Scene {scene} is a title card, so it has no effects.")
+    if not 1 <= step <= len(target.steps):
+        raise ValueError(f"There is no step {step} in scene {scene}; it has {len(target.steps)}.")
+    if any(name not in EFFECTS for name in effects):
+        raise ValueError(f"effect must be one or more of: {', '.join(EFFECTS)}.")
+    numbers = [focus.x, focus.y, focus.w, focus.h] if focus else []
+    if focus and not (all(math.isfinite(n) for n in numbers) and focus.w > 0 and focus.h > 0):
+        raise ValueError("focus must be [x, y, width, height] in screenshot pixels, with a width and height above 0.")
+
+    from .checks import check_project
+    old = target.steps[step - 1]
+    steps = [*target.steps[:step - 1], replace(old, effects=effects, focus=focus), *target.steps[step:]]
+    scenes = [*project.scenes[:scene - 1], replace(target, steps=steps), *project.scenes[scene:]]
+    for issue in check_project(replace(project, scenes=scenes), only={scene}):
+        if issue.level == "error" and issue.step == step and issue.field == "focus":
+            raise ValueError(issue.message)
+
+    def apply(scene: Scene) -> None:
+        scene.steps[step - 1].effects, scene.steps[step - 1].focus = effects, focus
+
+    def edit(text: str) -> str:
+        if focus != old.focus:
+            value = focus and f"[{', '.join(str(int(n) if n == int(n) else n) for n in numbers)}]"
+            text = edit_step(text, scene, step, "focus", value)
+        if effects != old.effects:
+            value = effects[0] if len(effects) == 1 else f"[{', '.join(effects)}]" if effects else None
+            text = edit_step(text, scene, step, "effect", value)
+        return text
+
+    if project._source:
+        project._source.text = _edit_source(project._source, scene, "effect", apply, edit)
+    apply(target)
 
 
 def _apply(scene: Scene, step: int | None, field: str, value: str | None) -> None:
@@ -324,13 +368,14 @@ def _apply(scene: Scene, step: int | None, field: str, value: str | None) -> Non
         scene.steps[step - 1].subtitle.visible = True
 
 
-def _edit_source(source: _Source, scene: int, step: int | None, field: str, value: str | None) -> str:
+def _edit_source(source: _Source, scene: int, field: str, apply: Callable[[Scene], None],
+                 edit: Callable[[str], str]) -> str:
     """The config's new text, after making sure that it says exactly what was asked and nothing else changed."""
     folder = source.path.parent
     expected = _Reader(folder).project(_yaml().load(source.text))
-    _apply(expected.scenes[scene - 1], step, field, value)
+    apply(expected.scenes[scene - 1])
     try:
-        text = edit_text(source.text, scene, step, field, value)
+        text = edit(source.text)
         if _Reader(folder).project(_yaml().load(text)) == expected:
             return text
     except (YAMLError, AttributeError, IndexError, ValueError):

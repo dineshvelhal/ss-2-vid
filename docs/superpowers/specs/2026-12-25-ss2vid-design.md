@@ -184,7 +184,7 @@ result  = ss2vid.render(project, on_progress=fn, should_cancel=fn)
 - `on_progress` receives the stage (voice, pictures, finishing) and the fraction done.
 - `result` contains the paths of the MP4 and SRT, the length, and any warnings.
 - `project` can also be built in Python without a file.
-- `project.set_text(...)` and `project.save()` change text while keeping the YAML's comments and order. `save` refuses to overwrite a file that changed on disk since it was loaded.
+- `project.set_text(...)`, `project.set_effects(...)` and `project.save()` change text, effects and focus areas while keeping the YAML's comments and order. `save` refuses to overwrite a file that changed on disk since it was loaded.
 - `render` does not depend on global state, so the app can run it in a background thread.
 
 ### Internal parts
@@ -228,7 +228,7 @@ Created with the `new-project` generator in `streamlit-base`, using `--no-git`, 
 | Page | Contents |
 |---|---|
 | **Project** | Project picker. Scenes in order, with a still for each step showing its focus area and effects, plus voice, logo and style settings and any errors or warnings. Read-only. |
-| **Edit text** | Title, tagline, narration and subtitle text for each scene and step. The still is redrawn after an edit. Save writes to the config file. |
+| **Edit text** | Title, tagline, narration and subtitle text for each scene and step, plus the effects and focus area of screenshot steps (typed or pasted, no drawing). The still is redrawn after an edit. Save writes to the config file. |
 | **Generate** | One button, a progress bar and Cancel. Then the finished video to play, and downloads for the MP4 and SRT. |
 
 - Projects are the folders under `examples/`; the location is one setting. New projects are added by placing a folder there.

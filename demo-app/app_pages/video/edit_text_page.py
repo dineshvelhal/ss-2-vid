@@ -4,13 +4,14 @@ import ss2vid
 import streamlit as st
 
 from lib.icons import CANCEL_ICON, EDIT_TEXT_ICON, REFRESH_ICON, SAVE_ICON
-from lib.projects import fingerprint, load_or_explain, project_picker, scene_name, show_issues, small
+from lib.projects import (fingerprint, focus_text, load_or_explain, parse_focus, project_picker, scene_name, show_issues,
+                          small)
 from lib.st_lib import page_header, show_error, show_warning, toast_success
 from lib.user_lib import current_user_is_guest, get_current_user_name
 
 LOG = logging.getLogger("edit_text_page")
 
-page_header("Edit text", EDIT_TEXT_ICON, "Change titles, narration and subtitles. Nothing is written until you save.")
+page_header("Edit text", EDIT_TEXT_ICON, "Change titles, narration, subtitles and effects. Nothing is written until you save.")
 if current_user_is_guest():  # the page isn't in the guest menu either
     show_error("Guests can't edit projects.")
     st.stop()
@@ -79,6 +80,26 @@ def text_field(label: str, name: str, current: str | None, long: bool = False, *
         invalid = True
 
 
+def effect_fields() -> None:
+    """Effects and focus area. They are set together, because an effect needs an area."""
+    global invalid
+    key = f"edit-{edit['version']}-{scene_number}-{step_number}"
+    st.session_state.setdefault(f"{key}-effects", list(step.effects))
+    st.session_state.setdefault(f"{key}-focus", focus_text(step.focus))
+    effects = st.multiselect("Effects", ss2vid.EFFECTS, key=f"{key}-effects", placeholder="None")
+    text = st.text_input("Focus area", key=f"{key}-focus", placeholder="x, y, width, height",
+                         help="The part of the screenshot that effects apply to, in pixels. Run "
+                              "`ss2vid mark screenshot.png` to drag a box and copy its numbers, then paste them here.")
+    try:
+        focus = step.focus if text == focus_text(step.focus) else parse_focus(text)
+        if set(effects) != set(step.effects) or focus != step.focus:
+            project.set_effects(scene_number, step_number, effects, focus)
+            edit["dirty"] = True
+    except ValueError as e:
+        show_error(str(e))
+        invalid = True
+
+
 fields, picture = st.columns([2, 3])
 with fields:
     if scene.title is not None:
@@ -88,6 +109,8 @@ with fields:
     text_field("Subtitle", "subtitle", step.subtitle.text, long=True,
                placeholder=(step.say or "") if step.subtitle.visible else "Hidden. Type here to show a subtitle.",
                help="Leave empty to show the narration.")
+    if scene.image is not None:
+        effect_fields()
     with st.container(horizontal=True):
         save_clicked = st.button("Save", key="save", type="primary", icon=SAVE_ICON,
                                  disabled=invalid or not edit["dirty"])
@@ -101,7 +124,7 @@ with fields:
         else:
             edit["dirty"], edit["files"] = False, fingerprint(entry.config, project)
             LOG.info(f"User '{get_current_user_name()}' saved {entry.config}")
-            toast_success("Saved. Generate the video again to use the new text.")
+            toast_success("Saved. Generate the video again to use your changes.")
             st.rerun()
     elif edit["dirty"]:
         st.caption("You have unsaved changes.")
@@ -109,7 +132,7 @@ with fields:
 with picture:
     with st.skeleton(height=300):
         try:
-            still = small(ss2vid.preview(project, scene_number, step_number))
+            still = small(ss2vid.preview(project, scene_number, step_number, outline=True))
         except ss2vid.ConfigError as e:
             show_issues(e.issues)
         else:
