@@ -238,11 +238,11 @@ Created with the `new-project` generator in `streamlit-base`, using `--no-git`, 
 
 ## 14. The sample video
 
-The sample video is a walkthrough of the app: a title card, Project, Edit Scenes, Generate and a closing card, with several steps on at least one screen.
+The sample video tells one story in about a minute: a few screenshots of a product become a finished video in the app. Its script is in [the story design](2026-12-26-sample-video-story-design.md).
 
-- **It needs two passes,** because the app must display a project before it can be photographed. First make a small starter project from the app's Home page. Then photograph the app showing it, and build the final sample from those screenshots.
-- Screenshots are taken by hand in a 1920x1080 browser window at 2x scaling, giving 3840x2160 images.
-- They use a made-up account, so no real name or email appears.
+- The product inside the app, "Acme Orders", is made up. No real name, email or folder path appears.
+- Screenshots are of the real app at 1920x1080 with 2x scaling, giving 3840x2160 images.
+- Things behind a click are shown closed, then open, because the video is made of still images.
 - Screenshots, logo and config are saved in the repo. The sample can be rendered without running the app.
 
 ## 15. Testing

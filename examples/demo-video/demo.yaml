@@ -1,4 +1,5 @@
-# The sample video: a walkthrough of demo-app, made with ss2vid itself.
+# The sample video: from a few screenshots to a finished video in demo-app, made with ss2vid itself.
+# "Acme Orders", the product shown inside the app, is made up.
 output: demo.mp4
 voice: { engine: kokoro, name: af_heart }
 logo: { image: logo.png, corner: bottom-right }
@@ -10,44 +11,63 @@ scenes:
     subtitle: { text: "Meet ss2vid. It turns screenshots into narrated demo videos, just like this one." }
 
   - image: 01-home.png
-    steps:
-      - say: "Everything runs on your own computer, so your screenshots and words stay private."
-        focus: [712, 386, 2978, 294]
-        effect: highlight
-      - say: "There are three steps, from project to finished video."
-        focus: [712, 718, 2978, 180]
-        effect: highlight
+    say: "Three steps take you from screenshots to video, all on your own computer."
+    focus: [712, 718, 2978, 180]
+    effect: highlight
 
-  - image: 02-project.png
-    steps:
-      - say: "The Project page shows every scene in order, exactly as it will look."
-        focus: [742, 942, 1736, 976]
-        effect: [zoom, highlight]
-      - say: "The voice, logo and colors come from one config file."
-        focus: [712, 544, 1500, 252]
-        effect: [zoom, highlight]
+  - image: 02-new-project.png
+    say: "Name your project, and add your screenshots."
+    focus: [1451, 90, 938, 847]
+    effect: [zoom, highlight]
 
-  - image: 03-edit.png
+  - image: 03-project.png
     steps:
-      - say: "Need to change a line? Just type the new narration."
-        focus: [712, 823, 1176, 280]
+      - say: "Each screenshot becomes a scene."
+        focus: [712, 931, 2978, 390]
+        effect: highlight
+      - say: "The sidebar always shows your current project."
+        focus: [58, 598, 448, 158]
         effect: [blur, highlight]
-      - say: "The preview updates at once, and nothing is written until you save.."
-        focus: [1918, 544, 1772, 996]
+
+  - image: 04-scene.png
+    say: "Open a scene to see exactly how it will look."
+    focus: [744, 1141, 1688, 950]
+    effect: [zoom, highlight]
+
+  - image: 05-words.png
+    say: "Type what the voice should say, and it becomes the subtitle too."
+    focus: [724, 700, 1143, 550]
+    effect: [blur, highlight]
+
+  - image: 06-effects.png
+    steps:
+      - say: "Add effects to guide the viewer's eye."
+        focus: [724, 1250, 1143, 310]
+        effect: [zoom, highlight]
+      - say: "The preview updates at once."
+        focus: [1970, 719, 1690, 951]
         effect: [zoom, highlight]
 
-  - image: 04-generate.png
-    steps:
-      - say: "Then click once to generate the video."
-        focus: [690, 372, 1100, 240]
-        effect: [zoom, highlight]
-      - say: "Watch it right here, with the subtitles already in place."
-        focus: [712, 735, 1920, 1080]
-        effect: highlight
-      - say: "Or download the video and its subtitle file."
-        focus: [690, 622, 1300, 92]
-        effect: [zoom, highlight]
+  - image: 07-generate.png
+    say: "Before you generate, open the config file."
+    focus: [712, 386, 2978, 75]
+    effect: highlight
+
+  - image: 08-config.png
+    say: "Your whole video is described there, in plain text."
+    focus: [744, 491, 1500, 751]
+    effect: [zoom, highlight]
+
+  - image: 09-progress.png
+    say: "Then click once, and it all comes together."
+    focus: [690, 580, 3020, 90]
+    effect: highlight
+
+  - image: 10-ready.png
+    say: "Watch your video, or download it with its subtitles."
+    focus: [700, 723, 1944, 1209]
+    effect: highlight
 
   - title: "Your turn"
     tagline: "Take a few screenshots and run ss2vid"
-    say: "Take a few screenshots, and make your own."
+    say: "Now make your own."

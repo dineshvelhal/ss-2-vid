@@ -31,14 +31,14 @@ All names and numbers in it are invented.
 | 2 | `01-home` | Three steps take you from screenshots to video, all on your own computer. | highlight the three steps |
 | 3 | `02-new-project`: dialog, filled in | Name your project, and add your screenshots. | zoom, highlight the dialog |
 | 4 | `03-project`: all scenes closed | Each screenshot becomes a scene. | highlight the scene list |
-| | | The sidebar always shows your current project. | zoom, highlight the sidebar box |
+| | | The sidebar always shows your current project. | blur, highlight the sidebar box |
 | 5 | `04-scene`: one scene open | Open a scene to see exactly how it will look. | zoom, highlight the picture |
-| 6 | `05-words`: narration typed | Type what the voice should say, and it becomes the subtitle too. | blur, highlight the narration |
+| 6 | `05-words`: narration typed | Type what the voice should say, and it becomes the subtitle too. | blur, highlight the narration and subtitle |
 | 7 | `06-effects`: effects and focus area filled in | Add effects to guide the viewer's eye. | zoom, highlight the two fields |
 | | | The preview updates at once. | zoom, highlight the preview |
 | 8 | `07-generate`: config section closed | Before you generate, open the config file. | highlight the closed section |
 | 9 | `08-config`: config section open | Your whole video is described there, in plain text. | zoom, highlight the file |
-| 10 | `09-progress`: video being made | Then click once, and it all comes together. | zoom, highlight the progress bar |
+| 10 | `09-progress`: video being made | Then click once, and it all comes together. | highlight the progress bar |
 | 11 | `10-ready`: finished video | Watch your video, or download it with its subtitles. | highlight the player and downloads |
 | 12 | Title card: Your turn, "Take a few screenshots and run ss2vid" | Now make your own. | |
 
