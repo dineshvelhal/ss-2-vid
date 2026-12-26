@@ -3,7 +3,8 @@ import logging
 import streamlit as st
 
 from lib.icons import CANCEL_ICON, DOWNLOAD_ICON, GENERATE_ICON
-from lib.projects import cached_issues, current_project, fingerprint, list_projects, load_or_explain, show_issues
+from lib.projects import (cached_issues, current_project, fingerprint, has_unsaved_edits, list_projects, load_or_explain,
+                          show_config, show_issues)
 from lib.render_jobs import get_jobs
 from lib.st_lib import page_header, show_error, show_info, show_success, show_warning
 
@@ -43,9 +44,11 @@ def progress() -> None:
     st.button("Cancel", key="cancel", icon=CANCEL_ICON, on_click=jobs.cancel, disabled=job.stop.is_set())
 
 
-edit = st.session_state.get("edit")
-if edit and edit["dirty"] and edit["config"] == entry.config:
+if has_unsaved_edits(entry.config):
     show_warning("You have unsaved changes on the Edit text page. The video uses the saved text.")
+
+with st.expander(f"Config file: {entry.config.name}", expanded=broken):
+    show_config(entry.config)
 
 st.button("Generate video", key="generate", type="primary", icon=GENERATE_ICON, on_click=start,
           disabled=running or broken)

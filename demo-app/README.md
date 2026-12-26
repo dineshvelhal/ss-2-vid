@@ -31,6 +31,9 @@ Projects are the folders in `examples/` that hold a config file. Set `SS2VID_PRO
 On the Project page, **New project** makes one from a name and your screenshots, and **Switch project** changes which one
 you are working on. Edit text and Generate work on the current project, which the sidebar always shows.
 
+The Project page (**Config file** tab) and the Generate page both show the project's config file exactly as saved. It is
+read-only there, and it still opens when the file has mistakes.
+
 Run the tests with `python -m pytest tests`.
 
 ## Layout

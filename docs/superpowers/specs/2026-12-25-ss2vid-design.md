@@ -227,9 +227,9 @@ Created with the `new-project` generator in `streamlit-base`, using `--no-git`, 
 
 | Page | Contents |
 |---|---|
-| **Project** | Switch project, and New project (a name and screenshots make a folder with a starter config). Scenes in order, with a still for each step showing its focus area and effects, plus voice, logo and style settings and any errors or warnings. Scenes are read-only here. |
+| **Project** | Switch project, and New project (a name and screenshots make a folder with a starter config). Scenes in order, with a still for each step showing its focus area and effects, plus voice, logo and style settings and any errors or warnings. Scenes are read-only here. A second tab shows the config file as saved, read-only, even when it has mistakes. |
 | **Edit text** | Title, tagline, narration and subtitle text for each scene and step, plus the effects and focus area of screenshot steps (typed or pasted, no drawing). The still is redrawn after an edit. Save writes to the config file. |
-| **Generate** | One button, a progress bar and Cancel. Then the finished video to play, and downloads for the MP4 and SRT. |
+| **Generate** | The config file as saved (closed, or open when it has errors), one button, a progress bar and Cancel. Then the finished video to play, and downloads for the MP4 and SRT. |
 
 - Projects are the folders under `examples/`; the location is one setting. New projects are made on the Project page, or by placing a folder there. The sidebar shows the current project, which Edit text and Generate work on.
 - No login or roles: it is a demo. The app therefore listens on this computer only.

@@ -165,6 +165,22 @@ def load_or_explain(config: Path) -> ss2vid.Project | None:
         return None
 
 
+def show_config(config: Path) -> None:
+    """The config file exactly as saved, read-only. Also works when it has mistakes."""
+    try:
+        text = config.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError as e:
+        show_error(f"{config.name} can't be read: {e.strerror}")
+        return
+    st.code(text, language="yaml", line_numbers=True, wrap_lines=True)
+
+
+def has_unsaved_edits(config: Path) -> bool:
+    """Whether the Edit text page holds changes to this project that aren't in its file yet."""
+    edit = st.session_state.get("edit")
+    return bool(edit and edit["dirty"] and edit["config"] == config)
+
+
 def show_issues(issues: list[ss2vid.Issue]) -> None:
     for issue in issues:
         (show_error if issue.level == "error" else show_warning)(issue.message)
