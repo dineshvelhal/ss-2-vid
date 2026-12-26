@@ -125,3 +125,8 @@ class Project:
         """
         from .config import save
         save(self, path)
+
+    def validate(self) -> list[Issue]:
+        """Every error and warning, errors first."""
+        from .checks import check_project
+        return check_project(self)

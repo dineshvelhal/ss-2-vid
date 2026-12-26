@@ -60,7 +60,12 @@ def load(path: str | Path) -> Project:
     reader = _Reader(path.parent)
     project = reader.project(document)
     if reader.issues:
-        raise ConfigError(reader.issues)
+        # Also check the parts that could be read, so that everything is reported at once.
+        from .checks import check_project
+        known = {(issue.scene, issue.field) for issue in reader.issues}
+        more = [issue for issue in check_project(project, skip={issue.scene for issue in reader.issues if issue.scene})
+                if issue.level == "error" and (issue.scene, issue.field) not in known]
+        raise ConfigError(sorted(reader.issues + more, key=lambda issue: (issue.scene or 0, issue.step or 0)))
     project._source = _Source(path, document, _digest(data))
     return project
 
