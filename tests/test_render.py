@@ -45,6 +45,14 @@ def test_render_makes_matching_video_and_srt(sample):
         i for i in project.validate() if i.level == "warning"]
 
 
+def test_video_is_dated_exactly_when_rendering_started(sample, monkeypatch):
+    # A rounded time can fall just before a config saved in the same clock tick, so the new video looks out of date.
+    now = 1_798_000_000_123_456_800
+    monkeypatch.setattr("time.time_ns", lambda: now)
+    monkeypatch.setattr("time.time", lambda: now / 1e9)
+    assert ss2vid.render(sample()).video.stat().st_mtime_ns == now
+
+
 def test_output_can_be_overridden_and_folders_are_created(sample, tmp_path):
     target = tmp_path / "new folder" / "my video.mp4"
     result = ss2vid.render(sample(), output=target)
