@@ -55,7 +55,7 @@ lib/edits.py            the unsaved changes that Arrange Scenes and Edit Scenes 
 lib/render_jobs.py      makes videos in the background
 lib/json_store.py       small JSON-file record store
 lib/icons.py            Material icon constants
-static/home.html        home page content
+static/home_banner.html the home page's banner; its styling is in home.css
 images/                 logo.svg and logo_icon.svg, shown with st.logo
 workspace/              application data files
 .streamlit/config.toml  theme, fonts and client settings
@@ -67,7 +67,7 @@ tests/                  AppTest smoke tests
 
 1. Replace `images/logo.svg` and `images/logo_icon.svg`. The icon is also the browser tab icon.
 2. In `.streamlit/config.toml`, set `primaryColor` and the other colours under `[theme.light]` and `[theme.dark]`.
-3. Replace `static/home.html` with your own home page content.
+3. Change `static/home_banner.html`, and the steps in `app_pages/home/home_page.py`, for your own home page.
 
 ## Add a page
 

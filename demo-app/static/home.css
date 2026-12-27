@@ -1,0 +1,127 @@
+/* The home page. Containers get their .st-key-* class from the key given in home_page.py. */
+
+.st-key-home_page { container-type: inline-size; }
+
+/* ---------------------------------------------------------------- banner */
+.st-key-home_hero {
+  position: relative;
+  padding: 36px 40px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(120deg, #0F1B3D, #2348C7 65%, #7C3AED);
+  box-shadow: 0 12px 28px rgba(35, 72, 199, 0.28);
+}
+/* Streamlit makes these position: relative. Static lets the drawing and the card links fill the whole box. */
+.st-key-home_hero > div, [class*="st-key-home_step_"] > div { position: static; }
+.st-key-home_hero h2 { margin: 0; padding: 0; color: #fff; font-size: 2rem; font-weight: 700; }
+.st-key-home_hero .home-text { margin: 10px 0 8px; color: #DDE6FF; max-width: 560px; font-size: 1.05rem; line-height: 1.6; }
+.st-key-home_hero a {
+  padding: 9px 18px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(15, 27, 61, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.st-key-home_hero a * { color: #1D3FB8; font-weight: 600; }
+.st-key-home_hero a:hover { background: #EEF3FF; transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15, 27, 61, 0.35); }
+.st-key-home_hero a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: none; }
+
+.home-art {
+  position: absolute; right: 56px; top: 50%;
+  display: flex; align-items: center; gap: 26px;
+  transform: translateY(-50%);
+}
+.home-shots { position: relative; width: 170px; height: 142px; }
+.home-shots div {
+  position: absolute; width: 128px; height: 84px; box-sizing: border-box;
+  border-radius: 9px; box-shadow: 0 6px 16px rgba(8, 14, 36, 0.35);
+}
+.home-shots div:nth-child(1) { left: 40px; top: 2px; background: #A855F7; transform: rotate(6deg); }
+.home-shots div:nth-child(2) { left: 20px; top: 26px; background: #38BDF8; transform: rotate(-3deg); }
+.home-shots div:nth-child(3) { left: 0; top: 54px; padding: 14px; background: #fff; }
+.home-shots span { display: block; height: 8px; margin-bottom: 9px; border-radius: 4px; background: #C9D5F2; }
+.home-shots span:nth-child(1) { width: 60%; background: #2F6BFF; }
+.home-shots span:nth-child(3) { width: 80%; }
+.home-arrow { position: relative; width: 34px; height: 3px; border-radius: 2px; background: #fff; }
+.home-arrow::after {
+  content: ""; position: absolute; right: 1px; top: -5px; width: 10px; height: 10px;
+  border: solid #fff; border-width: 3px 3px 0 0; transform: rotate(45deg);
+}
+.home-video {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  width: 220px; height: 136px; border-radius: 12px;
+  background: #0B1124; border: 1px solid #5B8CFF; box-shadow: 0 10px 24px rgba(8, 14, 36, 0.45);
+}
+.home-video i { border: solid transparent; border-width: 17px 0 17px 28px; border-left-color: #fff; margin-top: 14px; }
+.home-video span { width: 172px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #5B8CFF 55%, #2C3A66 55%); }
+@container (max-width: 1040px) {
+  .home-art { right: 40px; zoom: 0.6; }
+  .st-key-home_hero h2 { font-size: 1.8rem; }
+  .st-key-home_hero .home-text { max-width: 400px; }
+}
+@container (max-width: 800px) { .home-art { display: none; } }
+@container (max-width: 480px) { .st-key-home_hero { padding: 28px 24px; } }
+
+/* ---------------------------------------------------------------- steps */
+.st-key-home_steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
+.st-key-home_steps > div, [class*="st-key-home_step_"] { height: 100%; }
+@container (max-width: 800px) { .st-key-home_steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 480px) { .st-key-home_steps { grid-template-columns: minmax(0, 1fr); } }
+.st-key-home_step_1 { --home-colour: light-dark(#2458DB, #8FB0FF); }
+.st-key-home_step_2 { --home-colour: light-dark(#7C3AED, #C4A5FF); }
+.st-key-home_step_3 { --home-colour: light-dark(#BE2A74, #F9A8D4); }
+.st-key-home_step_4 { --home-colour: light-dark(#0F766E, #5EEAD4); }
+[class*="st-key-home_step_"] {
+  position: relative;
+  padding: 20px 22px 16px;
+  border: 1px solid light-dark(#DCE5FA, #2C3A66);
+  border-radius: 14px;
+  background: light-dark(#FFFFFF, #141D3A);
+  box-shadow: 0 1px 2px rgba(15, 27, 61, 0.06), 0 6px 16px rgba(15, 27, 61, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+[class*="st-key-home_step_"]:is(:hover, :focus-within) {
+  transform: translateY(-6px);
+  border-color: var(--home-colour);
+  box-shadow: 0 4px 8px rgba(15, 27, 61, 0.08), 0 18px 34px rgba(15, 27, 61, 0.18);
+}
+[class*="st-key-home_step_"]:has(a:focus-visible) { outline: 3px solid var(--home-colour); outline-offset: 2px; }
+
+/* The link looks like the card's title, and its ::after makes the whole card clickable. */
+[class*="st-key-home_step_"] a, [class*="st-key-home_step_"] a:is(:hover, :focus, :active) {
+  padding: 0; margin-top: 8px; background: none; outline: none; box-shadow: none;
+}
+[class*="st-key-home_step_"] a * { font-size: 1.1rem; font-weight: 600; }
+[class*="st-key-home_step_"] a::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+
+[class*="st-key-home_icon_"] {
+  align-items: center; justify-content: center;
+  width: 46px; min-height: 46px;
+  border-radius: 12px;
+  color: var(--home-colour);
+  background: color-mix(in srgb, var(--home-colour) 14%, transparent);
+  transition: transform 0.2s ease;
+}
+[class*="st-key-home_icon_"] * { color: inherit; font-size: 26px; line-height: 1; text-align: center; }
+[class*="st-key-home_step_"]:is(:hover, :focus-within) [class*="st-key-home_icon_"] { transform: scale(1.12) rotate(-5deg); }
+
+.home-number { position: absolute; top: 18px; right: 22px; font-weight: 600; color: light-dark(#5B678C, #9AA8D4); }
+.home-open {
+  display: block; font-size: 0.9rem; font-weight: 600; color: var(--home-colour);
+  opacity: 0; transform: translateX(-6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+[class*="st-key-home_step_"]:is(:hover, :focus-within) .home-open { opacity: 1; transform: none; }
+@media (hover: none) { .home-open { opacity: 1; transform: none; } }
+
+/* ---------------------------------------------------------------- bottom line */
+.st-key-home_features { margin-top: 14px; }
+.st-key-home_features * { color: light-dark(#4A5578, #B4C0E6); }
+.st-key-home_features [role="img"] { color: light-dark(#2F6BFF, #7FA6FF); }
+
+/* ---------------------------------------------------------------- less movement */
+@media (prefers-reduced-motion: reduce) {
+  .st-key-home_hero a, [class*="st-key-home_step_"], [class*="st-key-home_icon_"], .home-open { transition: none !important; }
+  .st-key-home_hero a:hover, [class*="st-key-home_step_"]:is(:hover, :focus-within),
+  [class*="st-key-home_step_"]:is(:hover, :focus-within) [class*="st-key-home_icon_"], .home-open { transform: none !important; }
+}

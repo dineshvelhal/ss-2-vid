@@ -17,7 +17,7 @@ Guard rails:
 Search the whole repo (not only `app_pages/`) for these three:
 - the path, e.g. `app_pages/samples/chat_page.py`, which also catches `st.page_link` / `st.switch_page` calls;
 - the `st.Page` variable name, e.g. `chat_page`;
-- the title, e.g. `"Chat"`, in prose (README, docs pages, `static/home.html`).
+- the title, e.g. `"Chat"`, in prose (README, docs pages, `app_pages/home/home_page.py`).
 
 Typical places in this project:
 
@@ -28,7 +28,7 @@ Typical places in this project:
 | `app_pages/home/home_page.py` | Delete its `st.page_link` and any icon import that is now unused. If a "samples" or "docs" grid is now empty, remove the heading too. |
 | `app_pages/docs/*_page.py` | The docs pages form a Previous / Next chain. Re-link the neighbours so the chain stays unbroken. |
 | other pages | e.g. `app_pages/samples/widgets_page.py` links to the Layout page. |
-| `README.md`, `app_pages/docs/overview_page.py`, `static/home.html` | Prose that lists the page. Edit the sentence, don't leave a dangling list. |
+| `README.md`, `app_pages/docs/overview_page.py`, `app_pages/home/home_page.py` | Prose that lists the page. Edit the sentence, don't leave a dangling list. |
 
 ## 3. Delete the file
 Delete the page file. If its folder is now empty, delete the folder too.

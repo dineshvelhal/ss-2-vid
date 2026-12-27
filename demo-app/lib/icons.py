@@ -14,6 +14,12 @@ ARRANGE_ICON = ":material/swap_vert:"
 EDIT_SCENES_ICON = ":material/edit_note:"
 GENERATE_ICON = ":material/play_circle:"
 
+# Home page
+VOICE_ICON = ":material/graphic_eq:"
+ZOOM_ICON = ":material/zoom_in:"
+SUBTITLES_ICON = ":material/subtitles:"
+LOCAL_ICON = ":material/lock:"
+
 # Messages
 INFO_ICON = ":material/info:"
 WARNING_ICON = ":material/warning:"
