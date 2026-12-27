@@ -30,7 +30,11 @@ Projects are the folders in `examples/` that hold a config file. Set `SS2VID_PRO
 Git ignores every project there except the sample, `demo-video`, so your own projects stay on your computer.
 
 On the Project page, **New project** makes one from a name and your screenshots, and **Switch project** changes which one
-you are working on. Edit Scenes and Generate work on the current project, which the sidebar always shows.
+you are working on. The other pages work on the current project, which the sidebar always shows.
+
+**Arrange Scenes** adds, removes and re-orders scenes and steps. **Edit Scenes** changes the words and effects of one step.
+They share the same unsaved changes, and nothing is written to the config file until you save on either page. A
+screenshot you add is copied into the project folder at once. Removing a scene leaves its image there.
 
 The Project page (**Config file** tab) and the Generate page both show the project's config file exactly as saved. It is
 read-only there, and it still opens when the file has mistakes.
@@ -43,10 +47,11 @@ To run the tests, install `requirements-dev.txt`, then run `python -m pytest tes
 app.py                  entry point: logging, page config, logo, sidebar, navigation
 app_pages/menu.py       page registry and menu
 app_pages/home/         home page
-app_pages/video/        Project, Edit Scenes and Generate
+app_pages/video/        Project, Arrange Scenes, Edit Scenes and Generate
 lib/settings.py         app name, version, logo paths, workspace and projects folder
 lib/st_lib.py           page setup, sidebar, show_info/warning/error/success, page_header, confirm_dialog
 lib/projects.py         finds, chooses and creates projects, and draws their stills
+lib/edits.py            the unsaved changes that Arrange Scenes and Edit Scenes share
 lib/render_jobs.py      makes videos in the background
 lib/json_store.py       small JSON-file record store
 lib/icons.py            Material icon constants

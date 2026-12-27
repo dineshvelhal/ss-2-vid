@@ -18,6 +18,7 @@ LOG = logging.getLogger(__name__)
 STILL_WIDTH = 960
 THUMBNAIL_WIDTH = 320
 MAX_NAME = 100
+IMAGE_TYPES = ["png", "jpg", "jpeg", "webp"]
 STARTER = """\
 output: demo.mp4
 voice: { engine: kokoro, name: af_heart }
@@ -92,7 +93,7 @@ def project_switcher() -> ProjectEntry | None:
 @st.dialog("New project", icon=ADD_ICON)
 def new_project_dialog() -> None:
     name = st.text_input("Name", key="new_name", placeholder="My product demo", max_chars=MAX_NAME)
-    images = st.file_uploader("Screenshots", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True,
+    images = st.file_uploader("Screenshots", type=IMAGE_TYPES, accept_multiple_files=True,
                               key="new_images", help="Each becomes a scene, in file name order. 3840 x 2160 images "
                                                      "stay sharp when zoomed.")
     st.caption("Your screenshots are copied into a new project folder, with a starter demo.yaml.")
@@ -143,6 +144,20 @@ def create_project(name: str, images: list[tuple[str, bytes]]) -> ProjectEntry:
         raise
     LOG.info(f"Created project {folder}")
     return ProjectEntry(name, folder / "demo.yaml")
+
+
+def project_images(config: Path, project: ss2vid.Project) -> list[str]:
+    """Names of the images in the project folder that a scene can use. The logo is left out."""
+    logo = project.logo.image if project.logo else None
+    return sorted((file.name for file in config.parent.iterdir()
+                   if file.suffix.lower().removeprefix(".") in IMAGE_TYPES and file.is_file() and file.resolve() != logo), key=_natural)
+
+
+def store_image(config: Path, name: str, data: bytes) -> Path:
+    """Copy an uploaded image into the project folder, without replacing a file that is there."""
+    path = _unused(config.parent / Path(name).name)
+    path.write_bytes(data)
+    return path
 
 
 def _natural(name: str) -> list:

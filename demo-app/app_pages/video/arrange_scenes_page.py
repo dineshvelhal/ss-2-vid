@@ -6,7 +6,7 @@ import streamlit as st
 
 from lib.edits import open_edit, save_and_reload, structure_changed
 from lib.icons import ADD_ICON, ARRANGE_ICON, DELETE_ICON, DOWN_ICON, EDIT_ICON, UP_ICON
-from lib.projects import scene_name, thumbnail
+from lib.projects import IMAGE_TYPES, project_images, scene_name, store_image, thumbnail
 from lib.st_lib import confirm_dialog, page_header, show_error
 
 LOG = logging.getLogger("arrange_scenes_page")
@@ -29,8 +29,12 @@ def change(action: Callable[[], object], select: Callable[[Selection], Selection
     except ValueError as e:
         st.session_state["arrange_error"] = str(e)
     else:
-        chosen = st.session_state.get("edit_step")
-        structure_changed(edit, chosen and select(chosen))
+        keep_selection(select)
+
+
+def keep_selection(select: Callable[[Selection], Selection]) -> None:
+    chosen = st.session_state.get("edit_step")
+    structure_changed(edit, chosen and select(chosen))
 
 
 def after_move(number: int, start: int, to: int) -> int:
@@ -64,6 +68,40 @@ def remove_step(scene: int, step: int) -> None:
             return chosen
         return None if chosen[1] == step else (scene, chosen[1] - (chosen[1] > step))
     change(lambda: project.remove_step(scene, step), select)
+
+
+@st.dialog("Add scene", icon=ADD_ICON)
+def add_scene_dialog() -> None:
+    kind = st.segmented_control("Kind", ["Screenshot", "Title card"], key="scene_kind", default="Screenshot", required=True)
+    title = upload = name = None
+    if kind == "Title card":
+        title = st.text_input("Title", key="scene_title")
+    else:
+        upload = st.file_uploader("Screenshot", type=IMAGE_TYPES, key="scene_upload",
+                                  help="It is copied into the project folder. 3840 x 2160 images stay sharp when zoomed.")
+        name = st.selectbox("Or use one from the project folder", project_images(edit["config"], project), index=None,
+                            key="scene_image", placeholder="None", disabled=upload is not None)
+    places = ["Start of the video", *(f"Scene {i}: {scene_name(scene)}" for i, scene in enumerate(project.scenes, start=1))]
+    after = st.selectbox("Place after", range(len(places)), index=len(places) - 1, format_func=places.__getitem__,
+                         key="scene_after")
+    if not st.button("Add scene", key="confirm_add_scene", type="primary", icon=ADD_ICON):
+        return
+
+    if title is None and not upload and not name:
+        show_error("Add or choose a screenshot.")
+        return
+    stored = None
+    try:
+        if upload:
+            stored = store_image(edit["config"], upload.name, upload.getvalue())
+        project.add_scene(title=title, image=stored or name, after=after)
+    except (ValueError, OSError) as e:
+        if stored:
+            stored.unlink(missing_ok=True)
+        show_error(str(e))
+        return
+    keep_selection(lambda chosen: (chosen[0] + (chosen[0] > after), chosen[1]))
+    st.rerun()
 
 
 # ---------------------------------------------------------------- the list
@@ -123,3 +161,6 @@ for i, scene in enumerate(project.scenes, start=1):
                                 f"Remove step {j} of scene {i}?", lambda i=i, j=j: remove_step(i, j))
         if scene.image is not None:
             st.button("Add step", key=f"add_step-{i}", icon=ADD_ICON, type="tertiary", on_click=add_step, args=(i,))
+
+if st.button("Add scene", key="add_scene", icon=ADD_ICON):
+    add_scene_dialog()

@@ -15,6 +15,7 @@ A Streamlit 1.68 app without a login. It listens on localhost only; keep it that
   - `st_lib.py`: `page_header`, `show_*`, `confirm_dialog`.
   - `json_store.py`: a small record store.
   - `icons.py`: icon constants.
+  - `edits.py`: the unsaved changes shared by the Arrange Scenes and Edit Scenes pages.
   - `projects.py`, `render_jobs.py`: video projects (current, new) and background renders. All video work belongs in the `ss2vid` library, not here.
 - `static/home.html`: home page content. `images/` holds the logos. `.streamlit/config.toml` holds the theme.
 - `workspace/`: app data. `tests/test_smoke.py`: AppTest smoke tests for every page.
