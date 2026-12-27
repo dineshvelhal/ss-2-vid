@@ -1,12 +1,15 @@
 # ss2vid
 
-Turn screenshots and a config file into a narrated product demo video: smooth zooms, highlights, subtitles, title cards
-and a logo. It is a Python library with a command line. Everything runs on your own computer, and rendering never uses
-the network.
+Turn screenshots into a narrated product demo video: smooth zooms, highlights, subtitles, title cards and a logo.
+Make and edit your videos in the ss2vid app, a Streamlit app that opens in your browser. Everything runs on your own
+computer, No data is sent over the network. No need for a paid LLM service, because the voice is generated locally.
 
-`examples/demo-video` is a complete sample. It is a walkthrough of `demo-app`, a small Streamlit app that runs the library.
+![The Edit Scenes page, with the narration and effects of a scene beside its preview](examples/demo-video/08-effects.png)
 
-Developed and tested on Windows 11 with Python 3.12. It needs Python 3.11 or later. Other systems are untested.
+Each video is described in a plain text config file, which the app writes for you. You can also edit that file yourself
+and use the [command line](#without-the-app) or [Python](#use-it-from-python).
+
+> 💡 Developed and tested on Windows 11 with Python 3.12. It needs Python 3.11 or later. Other systems are untested.
 
 ## Install
 
@@ -17,23 +20,58 @@ pip install -r requirements.txt
 ss2vid voices --download
 ```
 
-This installs the library, the voice and the demo app. For the library alone, use `pip install -e ".[kokoro]"` instead.
+This installs the app, the library and the voice. For the library and voice without the app, use
+`pip install -e ".[kokoro]"` instead.
 
 `ss2vid voices --download` downloads the voice model (about 350 MB, once) to `.cache/ss2vid` in your user folder. FFmpeg is
 included with the Python packages.
 
-Make the sample video:
+## Make a video in the app
+
+Start the app from the `demo-app` folder. It opens in your browser:
 
 ```powershell
-ss2vid render examples/demo-video/demo.yaml
+cd demo-app
+streamlit run app.py
 ```
 
-If you change `demo-app`, one command takes the sample's screenshots again. See
-[Filming the sample video](examples/demo-video/film/README.md).
+If you open a new terminal later, run `.\.venv\Scripts\Activate.ps1` in the main folder first.
 
-## Your first video
+Then work through the pages in the sidebar:
 
-Put a screenshot and this `demo.yaml` in a folder:
+1. **Project:** choose **New project**, give it a name and add your screenshots. You get a title card, and a scene for each
+   screenshot.
+2. **Arrange Scenes:** add, remove and re-order scenes. To make several points on one screenshot, split its scene into steps.
+3. **Edit Scenes:** type the narration, which becomes the subtitle too. Add `zoom`, `highlight` or `blur` to guide the
+   viewer's eye. The preview updates as you go. Choose **Save** when you're happy with it.
+4. **Generate:** choose **Generate video**, then watch it, or download it with its subtitles.
+
+**To choose where an effect goes,** run this in a second terminal in the main folder, with your own project and file name:
+
+```powershell
+ss2vid mark "examples/My product/dashboard.png"
+```
+
+Drag a box on the screenshot, then paste the copied line into **Focus area** on the Edit Scenes page.
+
+**Some settings are only in the config file:** the voice and its speed, the logo, the colours and font, hiding or moving a
+subtitle, and how long a step lasts. Save your changes in the app first, then edit `demo.yaml` in the project's folder,
+using the [config settings](#config). The app uses the new file the next time you open a page.
+
+Your projects and videos are kept in `examples/`, one folder each. Git ignores them all except the sample. The app has no
+login, so it only accepts connections from your own computer.
+
+For more about the app, including how to keep projects in another folder, see [demo-app/README.md](demo-app/README.md).
+
+## Sharp screenshots
+
+Zooming needs spare pixels. Take screenshots of a 1920x1080 browser window at 2x scaling, which gives 3840x2160 images. In
+Chrome or Edge: open the developer tools, turn on the device toolbar, set 1920 x 1080 with a pixel ratio of 2, then
+choose "Capture screenshot" from its menu. `ss2vid validate` warns when a screenshot is too small or has a different shape.
+
+## Without the app
+
+You can write the config file yourself and use the command line. Put a screenshot and this `demo.yaml` in a folder:
 
 ```yaml
 scenes:
@@ -44,7 +82,9 @@ scenes:
 
 Then run `ss2vid render demo.yaml`. You get `demo.mp4` and `demo.srt` beside it.
 
-## Commands
+If that folder is inside `examples/`, the project appears in the app too.
+
+### Commands
 
 | Command | What it does |
 |---|---|
@@ -54,7 +94,7 @@ Then run `ss2vid render demo.yaml`. You get `demo.mp4` and `demo.srt` beside it.
 | `ss2vid mark dashboard.png` | Drag a box on a screenshot to get its `focus` line, copied and ready to paste |
 | `ss2vid voices` | Lists the voices. `--download` fetches the voice model. |
 
-## Config
+### Config
 
 Paths are relative to the config file. Only `scenes` is required.
 
@@ -101,12 +141,6 @@ say: "Meet S S 2 vid."
 subtitle: { text: "Meet ss2vid." }
 ```
 
-## Sharp screenshots
-
-Zooming needs spare pixels. Take screenshots of a 1920x1080 browser window at 2x scaling, which gives 3840x2160 images. In
-Chrome or Edge: open the developer tools, turn on the device toolbar, set 1920 x 1080 with a pixel ratio of 2, then
-choose "Capture screenshot" from its menu. `ss2vid validate` warns when a screenshot is too small or has a different shape.
-
 ## Use it from Python
 
 ```python
@@ -137,9 +171,17 @@ print(result.video, result.srt, result.duration)
 - A project can also be built from `ss2vid.Project`, `Scene`, `Step` and `Box`.
 - Errors raised on purpose are all `ss2vid.Ss2vidError`.
 
-## The demo app
+## The sample video
 
-See [demo-app/README.md](demo-app/README.md).
+`examples/demo-video` is a complete sample: a walkthrough of the app, made with ss2vid itself. To make its video, choose
+`demo-video` on the Project page and generate it, or run this in the main folder:
+
+```powershell
+ss2vid render examples/demo-video/demo.yaml
+```
+
+If you change the app, one command takes the sample's screenshots again. See
+[Filming the sample video](examples/demo-video/film/README.md).
 
 ## Tests
 
