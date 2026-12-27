@@ -154,3 +154,24 @@ def test_waiting_stops_as_soon_as_the_app_shows_an_error(tmp_path):
         if "browser" not in str(e).lower() and "Edge" not in str(e):
             raise
         pytest.skip(str(e))
+
+
+@pytest.mark.parametrize("shown, message", [
+    ('<div data-testid="stAlertContentError"><span data-testid="stAlertDynamicIcon">dangerous</span>'
+     '<div data-testid="stMarkdownContainer"><p>The voice is not downloaded.</p></div></div>', "The voice is not downloaded."),
+    ('<div data-testid="stException"><div data-testid="stAlertContentError"><div data-testid="stExceptionMessage">'
+     'ValueError: Broken</div><button>Copy</button></div></div>', "ValueError: Broken"),
+    ('<div data-testid="stAlertContentError">Something else</div>', "Something else"),
+])
+def test_an_app_error_is_quoted_without_its_icon_or_buttons(tmp_path, shown, message):
+    pytest.importorskip("playwright")
+    try:
+        with film.open_browser() as page:
+            page.set_content(shown)
+            with pytest.raises(film.FilmError) as error:
+                film.Camera(page, "", tmp_path).check()
+            assert str(error.value) == f"The app shows an error: {message}"
+    except film.FilmError as e:
+        if "browser" not in str(e).lower() and "Edge" not in str(e):
+            raise
+        pytest.skip(str(e))

@@ -24,6 +24,7 @@ WINDOW, SCALE = (1920, 1080), 2
 PICTURE = (WINDOW[0] * SCALE, WINDOW[1] * SCALE)
 
 PROBLEM = '[data-testid="stException"], [data-testid="stAlertContentError"]'  # how the app shows an error
+MESSAGE = '[data-testid="stExceptionMessage"], [data-testid="stMarkdownContainer"]'  # the words in it
 
 Boxes = dict[str, list[ss2vid.Box]]  # picture name -> one focus area for each step, in picture pixels
 
@@ -220,7 +221,8 @@ class Camera:
         """FilmError if the app shows an error."""
         problem = self.page.locator(PROBLEM)
         if problem.count():
-            raise FilmError(f"The app shows an error: {problem.first.inner_text()}")
+            message = problem.first.locator(MESSAGE)  # without the icon's name and the buttons beside it
+            raise FilmError(f"The app shows an error: {(message if message.count() else problem).first.inner_text()}")
 
     def wait_for_text(self, text: str, seconds: float) -> None:
         """Wait until the page shows this text. FilmError as soon as it shows an error instead."""
