@@ -1,7 +1,7 @@
 import pytest
 from PIL import Image
 
-from ss2vid import Project, Scene, load
+from ss2vid import Box, Project, Scene, Step, load
 
 CONFIG = """\
 # my notes
@@ -170,3 +170,95 @@ def test_works_without_a_file():
     project = Project([Scene(title="A"), Scene(title="B")])
     project.move_scene(2, 1)
     assert [scene.title for scene in project.scenes] == ["B", "A"]
+
+
+@all_layouts
+@pytest.mark.parametrize("change", [
+    lambda p: p.add_scene(title='Say "hi": #1'), lambda p: p.add_scene(image="c.png", after=0),
+    lambda p: p.add_scene(image="c.png", after=1), lambda p: p.add_step(2), lambda p: p.add_step(3),
+])
+def test_added_items_are_saved(write, text, change):
+    check_saved(write(text), change)
+
+
+def test_added_scene_goes_where_asked(write):
+    project = load(write(CONFIG))
+    assert project.add_scene(title="New", after=1) == 2 and project.scenes[1].title == "New"
+    assert project.add_scene(title="End") == 5 and project.scenes[4].title == "End"
+
+
+def test_added_scene_text(write):
+    path = write("scenes:\n  - title: A\n\n  - title: B\n# the end\n")
+    project = load(path)
+    project.add_scene(title="New")
+    project.save()
+    assert path.read_text(encoding="utf-8") == (
+        'scenes:\n  - title: A\n\n  - title: B\n\n  - title: "New"\n    say: ""\n# the end\n')
+
+
+def test_short_form_becomes_steps(write):
+    path = write("scenes:\n  - image: a.png  # pic\n    say: |\n      Line one\n      line two\n"
+                 "    # box\n    focus: [1, 2, 300, 400]  # here\n")
+    project = load(path)
+    assert project.add_step(1) == 2
+    project.save()
+    assert path.read_text(encoding="utf-8") == (
+        "scenes:\n  - image: a.png  # pic\n    steps:\n      - say: |\n          Line one\n          line two\n"
+        "        # box\n        focus: [1, 2, 300, 400]  # here\n" '      - say: ""\n')
+
+
+@pytest.mark.parametrize("scene", ["- image: a.png", "- say: Hi\n    image: a.png", "- { image: a.png }",
+                                   "- { say: Hi, image: a.png, duration: 9 }"])
+def test_any_short_form_can_get_a_step(write, scene):
+    path = write(f"scenes:\n  {scene}\n  - title: End\n")
+    project = load(path)
+    first = load(path).scenes[0].steps[0]
+    assert project.add_step(1) == 2
+    assert project.scenes[0].steps == [first, Step()]
+    project.save()
+    assert load(path) == project
+
+
+def test_new_items_can_be_edited(write):
+    path = write(CONFIG)
+    project = load(path)
+    project.add_scene(image="c.png")
+    project.add_step(4)
+    project.set_text(4, 2, "say", "Hi")
+    project.set_effects(4, 2, ["zoom"], Box(1, 2, 300, 400))
+    project.save()
+    assert load(path) == project and project.scenes[3].steps[1].effects == ("zoom",)
+
+
+@pytest.mark.parametrize("options, message", [
+    ({}, "either a title or an image"), ({"title": "A", "image": "a.png"}, "either a title or an image"),
+    ({"title": "  "}, "needs a title"), ({"image": "missing.png"}, "missing.png was not found"),
+    ({"image": "bad.png"}, "not a readable image"), ({"title": "A", "after": 9}, "no scene 9"),
+])
+def test_unusable_scenes_are_refused(write, options, message):
+    path = write(CONFIG)
+    (path.parent / "bad.png").write_bytes(b"no")
+    project = load(path)
+    with pytest.raises(ValueError, match=message):
+        project.add_scene(**options)
+    assert project == load(path)
+
+
+def test_title_card_gets_no_steps(write):
+    with pytest.raises(ValueError, match="title card"):
+        load(write(CONFIG)).add_step(1)
+
+
+def test_comments_inside_a_braces_scene_are_left_to_the_user(write):
+    path = write("scenes:\n  - { image: a.png,  # pic\n      say: Hi }\n")
+    project = load(path)
+    with pytest.raises(ValueError, match="in the file"):
+        project.add_step(1)
+    assert project == load(path)
+
+
+def test_adding_works_without_a_file(write):
+    image = write(CONFIG).parent / "a.png"
+    project = Project([Scene(title="A")])
+    assert project.add_scene(image=image) == 2 and project.add_step(2) == 2
+    assert project.scenes[1].image == image

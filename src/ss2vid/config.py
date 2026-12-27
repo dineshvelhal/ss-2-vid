@@ -16,7 +16,7 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import MarkedYAMLError, YAMLError
 
-from .arrange import move_item, remove_item
+from .arrange import add_scene_text, add_step_text, move_item, remove_item
 from .edit import edit_step, edit_text
 from .models import (Box, ConfigChangedError, ConfigError, Issue, Logo, Project, Scene, Step, Style, Subtitle, Voice)
 
@@ -350,6 +350,40 @@ def set_effects(project: Project, scene: int, step: int, effects: Iterable[str],
     _change(project, "effect", apply, edit)
 
 
+def add_scene(project: Project, title: str | None, image: str | Path | None, after: int | None) -> int:
+    if (title is None) == (image is None):
+        raise ValueError("A scene needs either a title or an image, and not both.")
+    if title is not None:
+        title = title.strip()
+        if not title:
+            raise ValueError("A title card needs a title.")
+    if after is None:
+        after = len(project.scenes)
+    elif after != 0:
+        _find_scene(project, after)
+    if image is not None:
+        from .checks import _image_problem
+        folder = project._source.path.parent if project._source else None
+        image = (folder / image).resolve() if folder else Path(image)
+        if problem := _image_problem(image):
+            raise ValueError(f"{problem}.")
+
+    def edit(text: str) -> str:
+        return add_scene_text(text, after, "image" if image else "title", _relative(image, folder) if image else title)
+
+    _change(project, "list of scenes", lambda project: project.scenes.insert(after, Scene(title=title, image=image)), edit)
+    return after + 1
+
+
+def add_step(project: Project, scene: int) -> int:
+    target = _find_scene(project, scene)
+    if target.title is not None:
+        raise ValueError(f"Scene {scene} is a title card, so it can't have more steps.")
+    _change(project, "scene", lambda project: project.scenes[scene - 1].steps.append(Step()),
+            lambda text: add_step_text(text, scene))
+    return len(target.steps)
+
+
 def move_scene(project: Project, scene: int, to: int) -> None:
     _find_scene(project, scene)
     _find_scene(project, to)
@@ -458,14 +492,15 @@ def save(project: Project, path: str | Path | None = None) -> None:
     project._source = _Source(path, text, _digest(data))
 
 
+def _relative(path: Path, folder: Path) -> str:
+    try:
+        return Path(os.path.relpath(Path(path).resolve(), folder)).as_posix()
+    except ValueError:  # another drive
+        return str(path)
+
+
 def _document(project: Project, folder: Path) -> dict:
     """The whole project as plain data, leaving out anything at its default."""
-    def relative(path: Path) -> str:
-        try:
-            return Path(os.path.relpath(Path(path).resolve(), folder)).as_posix()
-        except ValueError:  # another drive
-            return str(path)
-
     def compact(data: dict) -> dict:
         return {key: value for key, value in data.items() if value is not None}
 
@@ -476,15 +511,15 @@ def _document(project: Project, folder: Path) -> dict:
 
     style, voice, logo = project.style, project.voice, project.logo
     data = {
-        "output": relative(project.output), "size": list(project.size), "fps": project.fps,
+        "output": _relative(project.output, folder), "size": list(project.size), "fps": project.fps,
         "voice": compact({"engine": voice.engine, "name": voice.name, "speed": voice.speed}),
-        "logo": logo and {"image": relative(logo.image), "corner": logo.corner},
+        "logo": logo and {"image": _relative(logo.image, folder), "corner": logo.corner},
         "style": compact({"accent": style.accent, "background": style.background, "text": style.text,
-                          "font": style.font and relative(style.font)}),
+                          "font": style.font and _relative(style.font, folder)}),
         "scenes": [
             compact({"title": scene.title, "tagline": scene.tagline, **step_data(scene.steps[0])})
             if scene.title is not None else
-            {"image": relative(scene.image), "steps": [step_data(step) for step in scene.steps]}
+            {"image": _relative(scene.image, folder), "steps": [step_data(step) for step in scene.steps]}
             for scene in project.scenes],
     }
     return compact(data)

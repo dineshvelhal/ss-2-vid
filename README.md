@@ -117,6 +117,9 @@ ss2vid.preview(project, scene=2, step=1).save("still.png")    # needs no voice
 
 project.set_text(2, 1, "say", "New narration.")
 project.set_effects(2, 1, ["zoom", "highlight"], ss2vid.Box(100, 200, 600, 300))
+project.add_scene(image="new.png", after=2)                   # or title="..."; add_step(3) adds an empty step
+project.move_scene(3, 1)                                      # to first place; also move_step
+project.remove_step(2, 1)                                     # also remove_scene
 project.save()                                                # keeps your comments
 
 result = ss2vid.render(project, on_progress=lambda stage, done: print(stage, done))
@@ -126,7 +129,8 @@ print(result.video, result.srt, result.duration)
 - Scenes and steps count from 1.
 - `render` can run in a background thread. Pass `should_cancel`, a function that returns `True` to stop it. An existing
   video is replaced only when the new one is complete.
-- `save()` writes the changes made with `set_text` and `set_effects`. After changing anything else, use `save("new.yaml")`.
+- `save()` writes the changes made with the methods above: `set_...`, `add_...`, `move_...` and `remove_...`. After
+  changing anything else, use `save("new.yaml")`.
 - A project can also be built from `ss2vid.Project`, `Scene`, `Step` and `Box`.
 - Errors raised on purpose are all `ss2vid.Ss2vidError`.
 

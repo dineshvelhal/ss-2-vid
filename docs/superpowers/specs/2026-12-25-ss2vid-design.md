@@ -184,7 +184,7 @@ result  = ss2vid.render(project, on_progress=fn, should_cancel=fn)
 - `on_progress` receives the stage (voice, pictures, finishing) and the fraction done.
 - `result` contains the paths of the MP4 and SRT, the length, and any warnings.
 - `project` can also be built in Python without a file.
-- `project.set_text(...)`, `project.set_effects(...)` and `project.save()` change text, effects and focus areas while keeping the YAML's comments and order. `save` refuses to overwrite a file that changed on disk since it was loaded.
+- `project.set_text(...)` and `project.set_effects(...)` change text, effects and focus areas. `add_scene`, `add_step`, `move_scene`, `move_step`, `remove_scene` and `remove_step` change the structure. `project.save()` writes all of these while keeping the YAML's comments and order. `save` refuses to overwrite a file that changed on disk since it was loaded.
 - `render` does not depend on global state, so the app can run it in a background thread.
 
 ### Internal parts

@@ -127,6 +127,19 @@ class Project:
         from .config import set_effects
         set_effects(self, scene, step, effects, focus)
 
+    def add_scene(self, *, title: str | None = None, image: str | Path | None = None, after: int | None = None) -> int:
+        """Add a title card or a screenshot behind scene ``after`` (0: first, None: last). Returns its number.
+
+        A relative image path starts from the config file's folder.
+        """
+        from .config import add_scene
+        return add_scene(self, title, image, after)
+
+    def add_step(self, scene: int) -> int:
+        """Add an empty step at the end of a screenshot scene. Returns its number."""
+        from .config import add_step
+        return add_step(self, scene)
+
     def move_scene(self, scene: int, to: int) -> None:
         """Move a scene to position ``to``. The others keep their order."""
         from .config import move_scene
@@ -150,7 +163,8 @@ class Project:
     def save(self, path: str | Path | None = None) -> None:
         """Write edits back to the loaded file, or the whole project to ``path``.
 
-        Saving back changes only what ``set_text`` and ``set_effects`` changed. After changing other attributes, pass a new ``path``.
+        Saving back writes only the changes made with this class's methods. After setting attributes yourself, pass a
+        new ``path``.
         """
         from .config import save
         save(self, path)

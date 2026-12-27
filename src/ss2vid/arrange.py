@@ -1,4 +1,4 @@
-"""Move and remove scenes and steps in the text of a config file, keeping comments and layout.
+"""Add, move and remove scenes and steps in the text of a config file, keeping comments and layout.
 
 A list is split into its items and the gaps between them. An item takes the comments directly above it along.
 Gaps hold blank lines, commas and other comments, and never move.
@@ -8,9 +8,9 @@ from __future__ import annotations
 import re
 
 from ruamel.yaml import YAML
-from ruamel.yaml.nodes import SequenceNode
+from ruamel.yaml.nodes import MappingNode, SequenceNode
 
-from .edit import _child, _end, _line_end
+from .edit import _child, _end, _find, _gap, _line_end, _pair_end, _quoted
 
 
 def move_item(text: str, scene: int, step: int | None, to: int) -> str:
@@ -41,6 +41,81 @@ def remove_item(text: str, scene: int, step: int | None) -> str:
     else:
         after = re.sub(r"\A([ \t]*\r?\n)+", "", after)
     return before + after
+
+
+def add_scene_text(text: str, after: int, key: str, value: str) -> str:
+    """``text`` with a new scene behind scene ``after`` (0: first). ``key`` is title or image."""
+    return _add(text, _child(YAML().compose(text), "scenes"), after, [f"{key}: {_quoted(value)}", 'say: ""'], True)
+
+
+def add_step_text(text: str, scene: int) -> str:
+    """``text`` with an empty step at the end of a scene. Settings directly on the scene become its first step."""
+    if _child(_find(text, scene, None), "steps") is None:
+        text = _with_steps(text, scene)
+    steps = _list(text, scene, 1)
+    return _add(text, steps, len(steps.value), ['say: ""'], False)
+
+
+def _add(text: str, node: SequenceNode, after: int, settings: list[str], spaced: bool) -> str:
+    """``spaced`` says whether to leave a blank line when the list has only one item to go by."""
+    spans = _spans(text, node)
+    if node.flow_style:
+        item, between = f"{{ {', '.join(settings)} }}", ", "
+    else:
+        newline = _newline(text)
+        margin = " " * node.start_mark.column
+        item = "- " + f"{newline}{margin}  ".join(settings)
+        if len(spans) > 1:
+            spaced = any(re.search(r"\n[ \t\r]*\n", text[end:start]) for (_, end), (start, _) in zip(spans, spans[1:]))
+        item, between = margin + item, newline * (1 + spaced)
+    if after:
+        at = spans[after - 1][1]
+        return text[:at] + between + item + text[at:]
+    at = spans[0][0]
+    return text[:at] + item + between + text[at:]
+
+
+def _with_steps(text: str, scene: int) -> str:
+    """``text`` with the settings of a short-form scene moved into a list of steps."""
+    node = _find(text, scene, None)
+    names = [name.value for name, _ in node.value]
+    at = names.index("image")
+    if node.flow_style:
+        return _braces_with_steps(text, node, at)
+    scenes = _list(text, scene, None)
+    dash = scenes.start_mark.column
+    start = _dash_line(text, node.start_mark.index, dash)
+    end = _spans(text, scenes)[scene - 1][1]
+    newline = _newline(text)
+    lines = (text[start:start + dash] + " " + text[start + dash + 1:end]).split(newline)
+    name, value = node.value[at]
+    first = text.count("\n", 0, start)
+    if value.end_mark.line != name.start_mark.line:
+        raise ValueError("The image is written over several lines.")
+    image = lines.pop(name.start_mark.line - first)
+    margin = node.value[0][0].start_mark.column
+    if len(names) == 1:
+        lines.append(" " * margin + 'say: ""')
+    lines = [" " * 4 + line if line.strip() else line for line in lines]
+    setting = next(n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#"))
+    lines[setting] = " " * (margin + 2) + "- " + lines[setting][margin + 4:]
+    lines = [image[:dash] + "-" + image[dash + 1:], " " * margin + "steps:", *lines]
+    return text[:start] + newline.join(lines) + text[end:]
+
+
+def _braces_with_steps(text: str, node: MappingNode, image: int) -> str:
+    spans = [(name.start_mark.index, _pair_end(text, name, value)) for name, value in node.value]
+    edges = [node.start_mark.index, *(at for span in spans for at in span), node.end_mark.index]
+    if any("#" in text[start:end] for start, end in zip(edges[::2], edges[1::2])):
+        raise ValueError("Changing this would remove a comment.")
+    pairs = [text[start:end] + _gap(text, end) for start, end in spans]
+    picture = pairs.pop(image)
+    scene = f"{{ {picture}, steps: [{{ {', '.join(pairs) or 'say: ' + _quoted('')} }}] }}"
+    return text[:text.index("{", node.start_mark.index)] + scene + text[node.end_mark.index:]
+
+
+def _newline(text: str) -> str:
+    return "\r\n" if "\r\n" in text else "\n"
 
 
 def _list(text: str, scene: int, step: int | None) -> SequenceNode:
