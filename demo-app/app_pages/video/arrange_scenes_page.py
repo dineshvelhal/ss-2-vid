@@ -6,7 +6,7 @@ import streamlit as st
 
 from lib.edits import open_edit, save_and_reload, structure_changed
 from lib.icons import ADD_ICON, ARRANGE_ICON, DELETE_ICON, DOWN_ICON, EDIT_ICON, UP_ICON
-from lib.projects import IMAGE_TYPES, project_images, scene_name, store_image, thumbnail
+from lib.projects import IMAGE_TYPES, project_images, scene_name, show_issues, store_image, thumbnail
 from lib.st_lib import confirm_dialog, page_header, show_error
 
 LOG = logging.getLogger("arrange_scenes_page")
@@ -108,16 +108,18 @@ def add_scene_dialog() -> None:
 
 def row_buttons(number: int, count: int, key: str, opens: tuple[int, int], move: Callable[[int, int], None],
                 question: str, remove: Callable[[], None]) -> None:
-    """Move, Edit and Remove for a scene or a step."""
+    """Move, Edit and Remove for a scene or a step. The only step of a scene just has Edit."""
+    only_step = count == 1 and "-" in key
     with st.container(horizontal=True, horizontal_alignment="right"):
-        st.button("", key=f"up-{key}", icon=UP_ICON, help="Move up", disabled=number == 1,
-                  on_click=move, args=(number, number - 1))
-        st.button("", key=f"down-{key}", icon=DOWN_ICON, help="Move down", disabled=number == count,
-                  on_click=move, args=(number, number + 1))
+        if not only_step:
+            st.button("", key=f"up-{key}", icon=UP_ICON, help="Move up", disabled=number == 1,
+                      on_click=move, args=(number, number - 1))
+            st.button("", key=f"down-{key}", icon=DOWN_ICON, help="Move down", disabled=number == count,
+                      on_click=move, args=(number, number + 1))
         if st.button("Edit", key=f"edit-{key}", icon=EDIT_ICON):
             st.session_state["edit_step"] = opens
             st.switch_page(EDIT_PAGE)
-        if st.button("Remove", key=f"remove-{key}", icon=DELETE_ICON, disabled=count == 1):
+        if not only_step and st.button("Remove", key=f"remove-{key}", icon=DELETE_ICON, disabled=count == 1):
             confirm_dialog("Remove", f"{question} You can't undo this, but Reload from file brings back the saved version.",
                            remove)
 
@@ -130,6 +132,7 @@ def plain(text: str) -> str:
 save_and_reload(edit)
 if error := st.session_state.pop("arrange_error", None):
     show_error(error)
+problems, settings_issues = st.container(), []
 
 for i, scene in enumerate(project.scenes, start=1):
     steps = len(scene.steps)
@@ -137,24 +140,26 @@ for i, scene in enumerate(project.scenes, start=1):
         picture, details, buttons = st.columns([2, 6, 5], vertical_alignment="center")
         with picture, st.skeleton(height=90):
             still = thumbnail(project, i)
-            if still:
+            if not isinstance(still, list):
                 st.image(still, width="stretch", alt=f"Scene {i}: {scene.title or scene_name(scene)}")
+            elif settings_issues := [issue for issue in still if issue.scene is None]:
+                st.caption("No picture, because the project's settings have an error.")
             else:
                 st.caption("No picture, because this scene has an error.")
         with details:
             st.markdown(f"**Scene {i}: {plain(scene_name(scene))}**")
-            if steps == 1:
-                st.text(scene.title or scene.steps[0].say or "No narration")
+            if scene.title is not None:
+                st.text(scene.title)
         with buttons:
             its_steps = f" and its {steps} steps" if steps > 1 else ""
             row_buttons(i, len(project.scenes), f"{i}", (i, 1), move_scene,
                         f"Remove scene {i} ({plain(scene_name(scene))}){its_steps}?", lambda i=i: remove_scene(i))
 
-        if steps > 1:
-            for j, step in enumerate(scene.steps, start=1):
-                _, details, buttons = st.columns([2, 6, 5], vertical_alignment="center")
+        for j, step in enumerate(scene.steps, start=1):
+            with st.container(border=True):
+                details, buttons = st.columns([8, 5], vertical_alignment="center")
                 with details:
-                    st.caption(f"Step {j}")
+                    st.badge(f"Step {j}" if steps > 1 else "Step", color="blue")
                     st.text(step.say or "No narration")
                 with buttons:
                     row_buttons(j, steps, f"{i}-{j}", (i, j), lambda step, to, i=i: move_step(i, step, to),
@@ -162,5 +167,7 @@ for i, scene in enumerate(project.scenes, start=1):
         if scene.image is not None:
             st.button("Add step", key=f"add_step-{i}", icon=ADD_ICON, type="tertiary", on_click=add_step, args=(i,))
 
+with problems:
+    show_issues(settings_issues)
 if st.button("Add scene", key="add_scene", icon=ADD_ICON):
     add_scene_dialog()

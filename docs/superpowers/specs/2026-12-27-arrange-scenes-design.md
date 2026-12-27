@@ -1,6 +1,6 @@
 # Arrange Scenes: design
 
-**Status:** waiting for approval. Items marked **(my call)** were not discussed.
+**Status:** built. Items marked **(my call)** were not discussed.
 
 ## Why
 
@@ -43,7 +43,7 @@ Arrange Scenes                             [Save] [Reload]
  + Add scene
 ```
 
-- **Rows:** every scene in order, with a thumbnail and its title or image name. Steps are listed when a scene has more than one. Every screenshot scene has Add step; title cards don't.
+- **Rows:** every scene in order, with a thumbnail and its title or image name. Every step has its own border inside the scene, under a blue "Step 1" headline, or "Step" when it is the only one. Every screenshot scene has Add step; title cards don't.
 - **Move:** one place up or down. The arrow is disabled at either end.
 - **Edit:** opens that scene or step on Edit Scenes.
 - **Add scene:** a dialog with these choices:
@@ -51,7 +51,7 @@ Arrange Scenes                             [Save] [Reload]
   - A screenshot is uploaded or picked from the images already in the project folder, leaving out the logo.
   - "Place after" sets the position, with the last scene as the default **(my call)**, so a new scene needn't be moved up a long list.
 - **Add step:** adds an empty step at the end of the scene: full view, no narration, no effects.
-- **Remove:** asks first, because there is no undo **(my call)**. It is disabled for the only scene, and for the only step in a scene.
+- **Remove:** asks first, because there is no undo **(my call)**. It is disabled for the only scene. The only step in a scene has just Edit, because nothing else applies to it.
 
 ## Edit Scenes
 

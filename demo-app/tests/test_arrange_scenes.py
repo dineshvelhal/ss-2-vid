@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 
 import pytest
 import ss2vid
@@ -249,3 +250,47 @@ def test_selection_follows_its_scene_when_one_is_added_before_it(projects):
     click(at, "confirm_add_scene")
     at.switch_page(EDIT_PAGE).run()
     assert at.selectbox(key="edit_step").value == (3, 2)
+
+
+def test_missing_logo_is_not_blamed_on_the_scenes(projects):
+    projects(text="logo: { image: logo.png }\n" + CONFIG)
+    at = open_page(ARRANGE_PAGE)
+    assert "The logo logo.png was not found" in texts(at) and "this scene has an error" not in texts(at)
+
+
+def test_upload_with_a_space_before_its_name_can_be_added(projects):
+    config = projects()
+    at = upload(open_dialog(), " b.png", png())
+    assert not at.error
+    click(at, "save")
+    assert names(config)[-1] == "b.png"
+
+
+def test_failed_upload_leaves_no_file(projects, monkeypatch):
+    config = projects()
+
+    def disk_full(path, data):
+        with open(path, "wb") as file:
+            file.write(data[:10])
+        raise OSError("No space left on device")
+    monkeypatch.setattr(Path, "write_bytes", disk_full)
+    at = upload(open_dialog(), "b.png", png())
+    assert "No space left" in at.error[0].value and not (config.parent / "b.png").exists()
+
+
+def step_headlines(at):
+    return [m.value for m in at.markdown if "Step" in m.value]
+
+
+def test_every_step_has_a_blue_headline(projects):
+    projects()
+    at = open_page(ARRANGE_PAGE)
+    assert step_headlines(at) == [":blue-badge[Step]", ":blue-badge[Step 1]", ":blue-badge[Step 2]"]
+    press(click(at, "remove-2-1"), "Yes")
+    assert step_headlines(at) == [":blue-badge[Step]", ":blue-badge[Step]"] and "Second line" in texts(at)
+
+
+def test_only_step_has_no_buttons_that_do_nothing(projects):
+    projects()
+    at = open_page(ARRANGE_PAGE)
+    assert "edit-1-1" in keys(at) and not {"up-1-1", "down-1-1", "remove-1-1"} & keys(at)

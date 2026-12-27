@@ -167,3 +167,8 @@ def test_menu_calls_the_page_edit_scenes(projects):
     projects()
     at = open_page(EDIT_PAGE)
     assert not at.exception and "Edit Scenes" in at.subheader[0].value
+
+
+def test_screenshot_with_a_space_before_its_name_can_be_used(projects):
+    entry = create_project("Spaced", [(" a.png", png())])
+    assert ss2vid.load(entry.config).scenes[1].image.name == "a.png"

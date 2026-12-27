@@ -131,7 +131,7 @@ def create_project(name: str, images: list[tuple[str, bytes]]) -> ProjectEntry:
         # json.dumps gives a quoted string that is also valid YAML.
         scenes = [f"  - title: {json.dumps(name, ensure_ascii=False)}\n"]
         for file_name, data in sorted(images, key=lambda image: _natural(image[0])):
-            path = _unused(partial / Path(file_name).name)
+            path = _unused(partial / _file_name(file_name))
             path.write_bytes(data)
             scenes.append(f"  - image: {json.dumps(path.name, ensure_ascii=False)}\n")
         config = partial / "demo.yaml"
@@ -155,9 +155,18 @@ def project_images(config: Path, project: ss2vid.Project) -> list[str]:
 
 def store_image(config: Path, name: str, data: bytes) -> Path:
     """Copy an uploaded image into the project folder, without replacing a file that is there."""
-    path = _unused(config.parent / Path(name).name)
-    path.write_bytes(data)
+    path = _unused(config.parent / _file_name(name))
+    try:
+        path.write_bytes(data)
+    except OSError:
+        path.unlink(missing_ok=True)  # it may be half written
+        raise
     return path
+
+
+def _file_name(name: str) -> str:
+    """An uploaded file's name as a config can hold it: without folders, or spaces around it."""
+    return Path(name).name.strip()
 
 
 def _natural(name: str) -> list:
@@ -220,7 +229,7 @@ def cached_still(files: tuple, _project: ss2vid.Project, scene: int, step: int):
 
 
 def thumbnail(project: ss2vid.Project, scene: int):
-    """A small still of a scene's first step, or None when the scene has an error. Includes unsaved changes."""
+    """A small still of a scene's first step, or the issues that prevent it. Includes unsaved changes."""
     item = project.scenes[scene - 1]
     # Without the scene's number, so that moving a scene doesn't draw it again.
     looks = repr((item, project.size, project.logo, project.style))
@@ -231,8 +240,8 @@ def thumbnail(project: ss2vid.Project, scene: int):
 def _cached_thumbnail(looks: str, files: tuple, _project: ss2vid.Project, _scene: int):
     try:
         return small(ss2vid.preview(_project, _scene), THUMBNAIL_WIDTH)
-    except ss2vid.ConfigError:
-        return None
+    except ss2vid.ConfigError as e:
+        return e.issues
 
 
 def small(image, width: int = STILL_WIDTH):
