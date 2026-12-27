@@ -97,7 +97,14 @@ def _with_steps(text: str, scene: int) -> str:
     first = text.count("\n", 0, start)
     if value.end_mark.line != name.start_mark.line:
         raise ValueError("The image is written over several lines.")
-    image = lines.pop(name.start_mark.line - first)
+    at = name.start_mark.line - first
+    image = lines.pop(at)
+    above = []  # comments directly above the image stay above it
+    while at and lines[at - 1].lstrip().startswith("#"):
+        at -= 1
+        above.insert(0, " " * dash + lines.pop(at).lstrip())
+    if lines and not lines[0].strip():  # the dash had a line of its own
+        lines.pop(0)
     margin = node.value[0][0].start_mark.column
     if len(names) == 1:
         lines.append(" " * margin + 'say: ""')
@@ -106,7 +113,7 @@ def _with_steps(text: str, scene: int) -> str:
     if setting is None:
         raise ValueError("The scene's settings were not found.")
     lines[setting] = " " * (margin + 2) + "- " + lines[setting][margin + 4:]
-    lines = [image[:dash] + "-" + image[dash + 1:], " " * margin + "steps:", *lines]
+    lines = [*above, image[:dash] + "-" + image[dash + 1:], " " * margin + "steps:", *lines]
     return text[:start] + newline.join(lines) + text[end:]
 
 

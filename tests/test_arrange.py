@@ -358,3 +358,17 @@ def test_comments_between_items_in_brackets_are_left_to_the_user(write, change):
     with pytest.raises(ValueError, match="in the file"):
         change(project)
     assert project == load(path)
+
+
+@pytest.mark.parametrize("before, after", [
+    ("  - say: Hi  # words\n    # the picture\n    image: a.png\n    duration: 9\n",
+     "  # the picture\n  - image: a.png\n    steps:\n      - say: Hi  # words\n        duration: 9\n"),
+    ("  -\n    # the picture\n    image: a.png\n    say: Hi\n",
+     "  # the picture\n  - image: a.png\n    steps:\n      - say: Hi\n"),
+])
+def test_comment_above_the_image_stays_above_it(write, before, after):
+    path = write("scenes:\n" + before)
+    project = load(path)
+    project.add_step(1)
+    project.save()
+    assert path.read_text(encoding="utf-8") == "scenes:\n" + after + '      - say: ""\n'
