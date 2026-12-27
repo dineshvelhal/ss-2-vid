@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<!-- Acme Orders, the made-up product inside the sample video. Open with #dashboard, #orders or #report. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Acme Orders</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1920px; height: 1080px; overflow: hidden; background: #F4F6F5; color: #17302A; font: 18px "Segoe UI", Arial, sans-serif; }
+  section { display: none; width: 1920px; height: 1080px; }
+  section:target { display: flex; }
+  nav { width: 260px; padding: 32px 22px; background: #0F4C3A; color: #DDEBE5; }
+  nav b { display: block; margin-bottom: 34px; color: #fff; font-size: 25px; }
+  nav span { display: block; padding: 13px 16px; margin-bottom: 6px; border-radius: 8px; }
+  nav .on { background: #1F7A5C; color: #fff; }
+  main { flex: 1; padding: 46px 52px; }
+  h1 { font-size: 38px; }
+  main > p { margin: 6px 0 28px; color: #6B7F78; }
+  .card { background: #fff; border: 2px solid #E6EBE9; border-radius: 12px; padding: 26px; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-bottom: 26px; }
+  .row .card * { display: block; }
+  .row strong { margin: 8px 0; font-size: 42px; }
+  small { font-size: 17px; color: #6B7F78; }
+  .row em, .up { color: #1F7A5C; font-style: normal; }
+  h2 { font-size: 23px; }
+  .bars { display: flex; gap: 26px; align-items: flex-end; height: 446px; margin-top: 10px; }
+  .bars div { flex: 1; text-align: center; color: #6B7F78; }
+  .bars i { display: block; margin-bottom: 12px; border-radius: 8px 8px 0 0; background: #2F9E78; }
+  #filter { display: inline-flex; gap: 10px; margin-bottom: 24px; padding: 6px; }
+  #filter span { padding: 12px 24px; border: 2px solid #D5DEDA; border-radius: 24px; background: #fff; }
+  #filter .on { background: #1F7A5C; border-color: #1F7A5C; color: #fff; }
+  .table { position: relative; padding: 10px 26px; }
+  .line { display: grid; grid-template-columns: 1fr 2fr 1.2fr 1fr; align-items: center; height: 74px; border-bottom: 2px solid #EEF2F0; font-size: 20px; }
+  .line:last-of-type { border: 0; }
+  .head { color: #6B7F78; font-size: 18px; }
+  .line b { justify-self: start; padding: 7px 18px; border-radius: 18px; font-weight: 600; font-size: 18px; }
+  .new { background: #E3EEFF; color: #1D4FB8; } .packed { background: #FFF1D6; color: #8A5300; } .shipped { background: #DDF3EA; color: #0F5C43; }
+  .line u { justify-self: end; text-decoration: none; }
+  #status { position: absolute; top: 14px; bottom: 14px; left: calc(26px + (100% - 52px) * 3 / 5.2 - 24px); width: 250px; }
+  .best { display: grid; grid-template-columns: 330px 1fr 130px; align-items: center; height: 96px; font-size: 21px; }
+  .best i { height: 40px; border-radius: 8px; background: #2F9E78; }
+  .best b { justify-self: end; }
+</style>
+
+<section id="dashboard">
+  <nav><b>Acme Orders</b><span class="on">Dashboard</span><span>Orders</span><span>Reports</span><span>Settings</span></nav>
+  <main>
+    <h1>Good morning</h1><p>Here is how today is going.</p>
+    <div class="row">
+      <div class="card"><small>Orders today</small><strong>128</strong><em>12% more than yesterday</em></div>
+      <div class="card" id="sales"><small>Sales today</small><strong>$9,640</strong><em>8% more than yesterday</em></div>
+      <div class="card"><small>Ready to ship</small><strong>34</strong><em>6 going out this hour</em></div>
+    </div>
+    <div class="card"><h2>Orders this week</h2>
+      <div class="bars">
+        <div><i style="height:190px"></i>Mon</div><div><i style="height:235px"></i>Tue</div><div><i style="height:215px"></i>Wed</div>
+        <div><i style="height:280px"></i>Thu</div><div><i style="height:335px"></i>Fri</div><div><i style="height:360px"></i>Sat</div>
+        <div><i style="height:300px"></i>Sun</div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<section id="orders">
+  <nav><b>Acme Orders</b><span>Dashboard</span><span class="on">Orders</span><span>Reports</span><span>Settings</span></nav>
+  <main>
+    <h1>Orders</h1><p>Every order, from new to shipped.</p>
+    <div id="filter"><span class="on">All</span><span>New</span><span>Packed</span><span>Shipped</span></div>
+    <div class="card table">
+      <div id="status"></div>
+      <div class="line head"><span>Order</span><span>Customer</span><span>Status</span><u>Total</u></div>
+      <div class="line"><span>#1048</span><span>Birch &amp; Bloom Cafe</span><b class="new">New</b><u>$212.00</u></div>
+      <div class="line"><span>#1047</span><span>Harbour Books</span><b class="new">New</b><u>$86.50</u></div>
+      <div class="line"><span>#1046</span><span>Northside Cycles</span><b class="packed">Packed</b><u>$430.00</u></div>
+      <div class="line"><span>#1045</span><span>Green Lane Garden</span><b class="packed">Packed</b><u>$158.25</u></div>
+      <div class="line"><span>#1044</span><span>Copper Kettle Tea</span><b class="shipped">Shipped</b><u>$97.00</u></div>
+      <div class="line"><span>#1043</span><span>Lakeview Studio</span><b class="shipped">Shipped</b><u>$315.75</u></div>
+      <div class="line"><span>#1042</span><span>Paper Fox Prints</span><b class="shipped">Shipped</b><u>$64.00</u></div>
+    </div>
+  </main>
+</section>
+
+<section id="report">
+  <nav><b>Acme Orders</b><span>Dashboard</span><span>Orders</span><span class="on">Reports</span><span>Settings</span></nav>
+  <main>
+    <h1>Best sellers</h1><p>This month, by number sold.</p>
+    <div class="card">
+      <h2 style="margin-bottom:18px">Top products</h2>
+      <div class="best"><span>Canvas tote bag</span><i style="width:100%"></i><b>640</b></div>
+      <div class="best"><span>Enamel mug</span><i style="width:82%"></i><b>525</b></div>
+      <div class="best"><span>Desk planner</span><i style="width:66%"></i><b>420</b></div>
+      <div class="best"><span>Wool blanket</span><i style="width:48%"></i><b>308</b></div>
+      <div class="best"><span>Soy candle</span><i style="width:41%"></i><b>262</b></div>
+      <div class="best"><span>Glass water bottle</span><i style="width:30%"></i><b>190</b></div>
+    </div>
+  </main>
+</section>
+</html>
