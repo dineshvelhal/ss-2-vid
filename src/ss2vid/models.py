@@ -127,6 +127,26 @@ class Project:
         from .config import set_effects
         set_effects(self, scene, step, effects, focus)
 
+    def move_scene(self, scene: int, to: int) -> None:
+        """Move a scene to position ``to``. The others keep their order."""
+        from .config import move_scene
+        move_scene(self, scene, to)
+
+    def move_step(self, scene: int, step: int, to: int) -> None:
+        """Move a step to position ``to`` within its scene."""
+        from .config import move_step
+        move_step(self, scene, step, to)
+
+    def remove_scene(self, scene: int) -> None:
+        """Remove a scene, but not its image file. Raises ValueError for the only scene."""
+        from .config import remove_scene
+        remove_scene(self, scene)
+
+    def remove_step(self, scene: int, step: int) -> None:
+        """Remove a step. Raises ValueError for the only step of a scene."""
+        from .config import remove_step
+        remove_step(self, scene, step)
+
     def save(self, path: str | Path | None = None) -> None:
         """Write edits back to the loaded file, or the whole project to ``path``.
 

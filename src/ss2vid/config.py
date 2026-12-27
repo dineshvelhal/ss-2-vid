@@ -16,6 +16,7 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import MarkedYAMLError, YAMLError
 
+from .arrange import move_item, remove_item
 from .edit import edit_step, edit_text
 from .models import (Box, ConfigChangedError, ConfigError, Issue, Logo, Project, Scene, Step, Style, Subtitle, Voice)
 
@@ -299,9 +300,7 @@ def set_text(project: Project, scene: int, step: int | None, field: str, value: 
     value = (value or "").strip() or None
     if field not in ("title", "tagline", "say", "subtitle"):
         raise ValueError(f"'{field}' is not a text field. Use title, tagline, say or subtitle.")
-    if not 1 <= scene <= len(project.scenes):
-        raise ValueError(f"There is no scene {scene}; the project has {len(project.scenes)}.")
-    target = project.scenes[scene - 1]
+    target = _find_scene(project, scene)
 
     if field in ("title", "tagline"):
         if target.title is None:
@@ -309,24 +308,18 @@ def set_text(project: Project, scene: int, step: int | None, field: str, value: 
         if field == "title" and value is None:
             raise ValueError("A title card needs a title.")
         step = None
-    elif step is None or not 1 <= step <= len(target.steps):
-        raise ValueError(f"There is no step {step} in scene {scene}; it has {len(target.steps)}.")
-    if project._source:
-        project._source.text = _edit_source(
-            project._source, scene, field, lambda expected: _apply(expected, step, field, value),
+    else:
+        _check_step(target, scene, step)
+    _change(project, field, lambda project: _apply(project.scenes[scene - 1], step, field, value),
             lambda text: edit_text(text, scene, step, field, value))
-    _apply(target, step, field, value)
 
 
 def set_effects(project: Project, scene: int, step: int, effects: Iterable[str], focus: Box | None) -> None:
     effects = tuple(dict.fromkeys(effects))
-    if not 1 <= scene <= len(project.scenes):
-        raise ValueError(f"There is no scene {scene}; the project has {len(project.scenes)}.")
-    target = project.scenes[scene - 1]
+    target = _find_scene(project, scene)
     if target.title is not None:
         raise ValueError(f"Scene {scene} is a title card, so it has no effects.")
-    if not 1 <= step <= len(target.steps):
-        raise ValueError(f"There is no step {step} in scene {scene}; it has {len(target.steps)}.")
+    _check_step(target, scene, step)
     if any(name not in EFFECTS for name in effects):
         raise ValueError(f"effect must be one or more of: {', '.join(EFFECTS)}.")
     numbers = [focus.x, focus.y, focus.w, focus.h] if focus else []
@@ -341,8 +334,9 @@ def set_effects(project: Project, scene: int, step: int, effects: Iterable[str],
         if issue.level == "error" and issue.step == step and issue.field == "focus":
             raise ValueError(issue.message)
 
-    def apply(scene: Scene) -> None:
-        scene.steps[step - 1].effects, scene.steps[step - 1].focus = effects, focus
+    def apply(project: Project) -> None:
+        item = project.scenes[scene - 1].steps[step - 1]
+        item.effects, item.focus = effects, focus
 
     def edit(text: str) -> str:
         if focus != old.focus:
@@ -353,9 +347,54 @@ def set_effects(project: Project, scene: int, step: int, effects: Iterable[str],
             text = edit_step(text, scene, step, "effect", value)
         return text
 
-    if project._source:
-        project._source.text = _edit_source(project._source, scene, "effect", apply, edit)
-    apply(target)
+    _change(project, "effect", apply, edit)
+
+
+def move_scene(project: Project, scene: int, to: int) -> None:
+    _find_scene(project, scene)
+    _find_scene(project, to)
+    _change(project, "order", lambda project: project.scenes.insert(to - 1, project.scenes.pop(scene - 1)),
+            lambda text: move_item(text, scene, None, to))
+
+
+def move_step(project: Project, scene: int, step: int, to: int) -> None:
+    target = _find_scene(project, scene)
+    _check_step(target, scene, step)
+    _check_step(target, scene, to)
+
+    def apply(project: Project) -> None:
+        steps = project.scenes[scene - 1].steps
+        steps.insert(to - 1, steps.pop(step - 1))
+
+    _change(project, "order", apply, lambda text: move_item(text, scene, step, to))
+
+
+def remove_scene(project: Project, scene: int) -> None:
+    _find_scene(project, scene)
+    if len(project.scenes) == 1:
+        raise ValueError("A project needs at least one scene.")
+    _change(project, "scene", lambda project: project.scenes.pop(scene - 1),
+            lambda text: remove_item(text, scene, None))
+
+
+def remove_step(project: Project, scene: int, step: int) -> None:
+    target = _find_scene(project, scene)
+    _check_step(target, scene, step)
+    if len(target.steps) == 1:
+        raise ValueError("A scene needs at least one step. Remove the scene instead.")
+    _change(project, "step", lambda project: project.scenes[scene - 1].steps.pop(step - 1),
+            lambda text: remove_item(text, scene, step))
+
+
+def _find_scene(project: Project, scene: int) -> Scene:
+    if not 1 <= scene <= len(project.scenes):
+        raise ValueError(f"There is no scene {scene}; the project has {len(project.scenes)}.")
+    return project.scenes[scene - 1]
+
+
+def _check_step(target: Scene, scene: int, step: int | None) -> None:
+    if step is None or not 1 <= step <= len(target.steps):
+        raise ValueError(f"There is no step {step} in scene {scene}; it has {len(target.steps)}.")
 
 
 def _apply(scene: Scene, step: int | None, field: str, value: str | None) -> None:
@@ -368,12 +407,18 @@ def _apply(scene: Scene, step: int | None, field: str, value: str | None) -> Non
         scene.steps[step - 1].subtitle.visible = True
 
 
-def _edit_source(source: _Source, scene: int, field: str, apply: Callable[[Scene], None],
-                 edit: Callable[[str], str]) -> str:
+def _change(project: Project, what: str, apply: Callable[[Project], Any], edit: Callable[[str], str]) -> None:
+    """Change the config's text with ``edit`` and the project with ``apply``, or neither."""
+    if project._source:
+        project._source.text = _edit_source(project._source, what, apply, edit)
+    apply(project)
+
+
+def _edit_source(source: _Source, what: str, apply: Callable[[Project], Any], edit: Callable[[str], str]) -> str:
     """The config's new text, after making sure that it says exactly what was asked and nothing else changed."""
     folder = source.path.parent
     expected = _Reader(folder).project(_yaml().load(source.text))
-    apply(expected.scenes[scene - 1])
+    apply(expected)
     try:
         text = edit(source.text)
         # Compared as plain data: after a live reload, equal objects of the old and new classes would differ.
@@ -381,7 +426,7 @@ def _edit_source(source: _Source, scene: int, field: str, apply: Callable[[Scene
             return text
     except (YAMLError, AttributeError, IndexError, ValueError):
         pass  # YAML that can't be edited in place, such as text shared between steps
-    raise ValueError(f"This {field} can't be changed here because of how {source.path.name} is written. "
+    raise ValueError(f"This {what} can't be changed here because of how {source.path.name} is written. "
                      "Change it in the file instead.")
 
 
