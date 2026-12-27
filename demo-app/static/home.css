@@ -105,6 +105,8 @@
 [class*="st-key-home_icon_"] * { color: inherit; font-size: 26px; line-height: 1; text-align: center; }
 [class*="st-key-home_step_"]:is(:hover, :focus-within) [class*="st-key-home_icon_"] { transform: scale(1.12) rotate(-5deg); }
 
+[class*="st-key-home_text_"] * { color: light-dark(#4A5578, #B4C0E6); opacity: 1; }
+
 .home-number { position: absolute; top: 18px; right: 22px; font-weight: 600; color: light-dark(#5B678C, #9AA8D4); }
 .home-open {
   display: block; font-size: 0.9rem; font-weight: 600; color: var(--home-colour);

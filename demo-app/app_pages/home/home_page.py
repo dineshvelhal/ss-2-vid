@@ -35,7 +35,8 @@ with st.container(key="home_page"):  # home.css lays out the page by this contai
                     st.markdown(page.icon)
                 st.html(f'<span class="home-number">{number}</span>')
                 st.page_link(page, icon="", help="")
-                st.caption(text)
+                with st.container(key=f"home_text_{number}"):
+                    st.caption(text)
                 st.html('<span class="home-open" aria-hidden="true">Open →</span>')
 
 with st.container(key="home_features", horizontal=True, gap="medium"):

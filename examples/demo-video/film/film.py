@@ -11,7 +11,7 @@ import tempfile
 import time
 import urllib.request
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import ss2vid
@@ -22,6 +22,8 @@ SAMPLE = HERE.parent
 APP = HERE.parents[2] / "demo-app"
 WINDOW, SCALE = (1920, 1080), 2
 PICTURE = (WINDOW[0] * SCALE, WINDOW[1] * SCALE)
+
+PROBLEM = '[data-testid="stException"], [data-testid="stAlertContentError"]'  # how the app shows an error
 
 Boxes = dict[str, list[ss2vid.Box]]  # picture name -> one focus area for each step, in picture pixels
 
@@ -64,8 +66,32 @@ def update_sample(sample: Path, taken: Path, boxes: Boxes) -> None:
             _set_focus(ss2vid.load(new / "demo.yaml"), boxes)
         except (ss2vid.Ss2vidError, ValueError) as e:
             raise FilmError(f"demo.yaml can't be updated: {e}") from e
-        for name in (*boxes, "demo.yaml"):
+        _replace_all(new, sample, [*boxes, "demo.yaml"])
+
+
+def _replace_all(new: Path, sample: Path, names: list[str]) -> None:
+    """Move the new files into the sample. If one can't be replaced, or on Ctrl+C, put the old ones back."""
+    old = new / "old"
+    old.mkdir()
+    for name in names:
+        if (sample / name).exists():
+            shutil.copy2(sample / name, old / name)
+    tried = []
+    try:
+        for name in names:
+            tried.append(name)
             os.replace(new / name, sample / name)
+    except BaseException as e:
+        for name in tried:
+            with suppress(OSError):  # the file that couldn't be replaced is still the old one
+                if (old / name).exists():
+                    os.replace(old / name, sample / name)
+                else:
+                    (sample / name).unlink(missing_ok=True)
+        if isinstance(e, OSError):
+            raise FilmError(f"{sample / tried[-1]} can't be replaced. It may be open in another program. "
+                            "Close it and try again.") from e
+        raise
 
 
 def _set_focus(project: ss2vid.Project, boxes: Boxes) -> None:
@@ -188,9 +214,27 @@ class Camera:
         for busy in ("stSkeleton", "stSpinner"):
             self.page.wait_for_function("id => !document.querySelector(`[data-testid=${id}]`)", arg=busy)
         self.page.evaluate("document.fonts.ready.then(() => true)")
-        problem = self.page.locator('[data-testid="stException"], [data-testid="stAlertContentError"]')
+        self.check()
+
+    def check(self) -> None:
+        """FilmError if the app shows an error."""
+        problem = self.page.locator(PROBLEM)
         if problem.count():
             raise FilmError(f"The app shows an error: {problem.first.inner_text()}")
+
+    def wait_for_text(self, text: str, seconds: float) -> None:
+        """Wait until the page shows this text. FilmError as soon as it shows an error instead."""
+        self._wait_for("([problem, text]) => document.querySelector(problem) || document.body.innerText.includes(text)",
+                       text, seconds)
+
+    def wait_for_progress(self, percent: int, seconds: float) -> None:
+        """Wait until the progress bar is this far. FilmError as soon as the page shows an error instead."""
+        self._wait_for("([problem, percent]) => document.querySelector(problem) || "
+                       "document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') >= percent", percent, seconds)
+
+    def _wait_for(self, ready: str, value: str | int, seconds: float) -> None:
+        self.page.wait_for_function(ready, arg=[PROBLEM, value], timeout=seconds * 1000)
+        self.check()
 
     def card(self, text: str) -> dict:
         """The bordered box around some text."""
@@ -297,11 +341,11 @@ def film_app(camera: Camera, acme: list[Path], areas: dict[str, ss2vid.Box]) -> 
     page.wait_for_timeout(600)
     page.locator(".st-key-generate button").click()
     page.mouse.move(WINDOW[0] - 5, WINDOW[1] - 5)
-    page.get_by_text("Drawing the pictures").wait_for(timeout=300_000)
-    page.wait_for_function("document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') >= 40", timeout=300_000)
+    camera.wait_for_text("Drawing the pictures", 300)
+    camera.wait_for_progress(40, 300)
     camera.shoot("11-progress.png", picture_box(camera.rect(page.get_by_test_id("stProgress")), pad=3), still=False)
 
-    page.get_by_text("The video is ready").wait_for(timeout=600_000)
+    camera.wait_for_text("The video is ready", 600)
     page.wait_for_function("document.querySelector('video')?.readyState === 4")
     page.wait_for_timeout(2000)  # the player's loading circle fades out
     parts = [camera.rect(".st-key-download_video"), camera.rect(".st-key-download_subtitles"), camera.rect("video")]

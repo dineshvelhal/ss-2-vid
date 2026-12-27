@@ -1,4 +1,5 @@
-"""The parts of the sample's filming script that need no browser."""
+"""The sample's filming script, without filming. One test needs Playwright and a browser, and is skipped without them."""
+import os
 import sys
 from pathlib import Path
 
@@ -109,3 +110,47 @@ def test_update_refuses_a_picture_the_config_does_not_use(folders):
     with pytest.raises(film.FilmError, match=r"c\.png"):
         film.update_sample(sample, taken, {**BOXES, "c.png": [Box(1, 1, 9, 9)]})
     assert contents(sample) == before
+
+
+@pytest.mark.parametrize("problem", [PermissionError("in use"), KeyboardInterrupt()])
+def test_update_puts_everything_back_if_a_file_cannot_be_replaced(folders, monkeypatch, problem):
+    sample, taken = folders
+    (sample / "a.png").unlink()  # a picture that is new has to go again
+    before, replace = contents(sample), os.replace
+
+    def fail_on_config(source, target):
+        if Path(target) == sample / "demo.yaml":
+            raise problem
+        replace(source, target)
+    monkeypatch.setattr(os, "replace", fail_on_config)
+    expected = film.FilmError if isinstance(problem, OSError) else KeyboardInterrupt
+    with pytest.raises(expected, match=r"demo\.yaml" if expected is film.FilmError else None):
+        film.update_sample(sample, taken, BOXES)
+    assert contents(sample) == before
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows locks open files")
+def test_update_names_a_file_that_is_open_elsewhere(folders):
+    sample, taken = folders
+    before = contents(sample)
+    with open(sample / "b.png", "rb"), pytest.raises(film.FilmError, match=r"b\.png.*open in another program"):
+        film.update_sample(sample, taken, BOXES)
+    assert contents(sample) == before
+
+
+def test_waiting_stops_as_soon_as_the_app_shows_an_error(tmp_path):
+    pytest.importorskip("playwright")
+    try:
+        with film.open_browser() as page:
+            page.set_default_timeout(5000)
+            camera = film.Camera(page, "", tmp_path)
+            page.set_content("<p>Drawing the pictures...</p>")
+            camera.wait_for_text("Drawing the pictures", 5)
+            page.set_content('<div data-testid="stAlertContentError">The voice is not downloaded.</div>')
+            for wait in (lambda: camera.wait_for_text("The video is ready", 5), lambda: camera.wait_for_progress(40, 5)):
+                with pytest.raises(film.FilmError, match="The voice is not downloaded"):
+                    wait()
+    except film.FilmError as e:
+        if "browser" not in str(e).lower() and "Edge" not in str(e):
+            raise
+        pytest.skip(str(e))
