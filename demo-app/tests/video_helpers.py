@@ -10,6 +10,7 @@ from lib import settings
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_PAGE = "app_pages/video/project_page.py"
+ARRANGE_PAGE = "app_pages/video/arrange_scenes_page.py"
 EDIT_PAGE = "app_pages/video/edit_scenes_page.py"
 GENERATE_PAGE = "app_pages/video/generate_page.py"
 

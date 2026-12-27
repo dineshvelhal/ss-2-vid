@@ -10,6 +10,7 @@ CHAT_ICON = ":material/chat:"
 
 # Video
 PROJECT_ICON = ":material/movie:"
+ARRANGE_ICON = ":material/swap_vert:"
 EDIT_SCENES_ICON = ":material/edit_note:"
 GENERATE_ICON = ":material/play_circle:"
 
@@ -23,6 +24,8 @@ SUCCESS_ICON = ":material/check_circle:"
 ADD_ICON = ":material/add_box:"
 EDIT_ICON = ":material/edit:"
 DELETE_ICON = ":material/delete:"
+UP_ICON = ":material/arrow_upward:"
+DOWN_ICON = ":material/arrow_downward:"
 SAVE_ICON = ":material/save:"
 CANCEL_ICON = ":material/close:"
 CHECK_ICON = ":material/check:"

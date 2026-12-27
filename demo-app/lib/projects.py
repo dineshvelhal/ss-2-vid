@@ -16,6 +16,7 @@ from lib.st_lib import show_error, show_info, show_warning, toast_success
 
 LOG = logging.getLogger(__name__)
 STILL_WIDTH = 960
+THUMBNAIL_WIDTH = 320
 MAX_NAME = 100
 STARTER = """\
 output: demo.mp4
@@ -182,9 +183,13 @@ def show_issues(issues: list[ss2vid.Issue]) -> None:
 
 def fingerprint(config: Path, project: ss2vid.Project) -> tuple:
     """Changes whenever the config or a file it uses changes, so cached results stay right."""
-    files = [config, *(scene.image for scene in project.scenes if scene.image)]
-    files += [project.logo.image] if project.logo else []
-    files += [project.style.font] if project.style.font else []
+    return _stamps(project, config, *(scene.image for scene in project.scenes if scene.image))
+
+
+def _stamps(project: ss2vid.Project, *files: Path) -> tuple:
+    """When these files, the logo and the font were last changed."""
+    files += (project.logo.image,) if project.logo else ()
+    files += (project.style.font,) if project.style.font else ()
     return tuple((str(file), file.stat().st_mtime_ns if file.exists() else 0) for file in files)
 
 
@@ -199,8 +204,24 @@ def cached_still(files: tuple, _project: ss2vid.Project, scene: int, step: int):
     return small(ss2vid.preview(_project, scene, step, outline=True))
 
 
-def small(image):
-    image.thumbnail((STILL_WIDTH, STILL_WIDTH))
+def thumbnail(project: ss2vid.Project, scene: int):
+    """A small still of a scene's first step, or None when the scene has an error. Includes unsaved changes."""
+    item = project.scenes[scene - 1]
+    # Without the scene's number, so that moving a scene doesn't draw it again.
+    looks = repr((item, project.size, project.logo, project.style))
+    return _cached_thumbnail(looks, _stamps(project, *([item.image] if item.image else [])), project, scene)
+
+
+@st.cache_data(max_entries=500, show_spinner=False)
+def _cached_thumbnail(looks: str, files: tuple, _project: ss2vid.Project, _scene: int):
+    try:
+        return small(ss2vid.preview(_project, _scene), THUMBNAIL_WIDTH)
+    except ss2vid.ConfigError:
+        return None
+
+
+def small(image, width: int = STILL_WIDTH):
+    image.thumbnail((width, width))
     return image
 
 
