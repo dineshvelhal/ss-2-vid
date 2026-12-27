@@ -1,6 +1,6 @@
 # New home page and sample video: design
 
-**Status:** waiting for approval. Items marked **(my call)** were not discussed.
+**Status:** built; the user still has to watch the video. Items marked **(my call)** were not discussed.
 
 ## Why
 
@@ -62,9 +62,9 @@ New or changed parts are in bold. Everything else keeps its current words and ef
 | 4 | Project page | Each screenshot becomes a scene. | highlight |
 | | | The sidebar always shows your current project. | blur, highlight |
 | 5 | One scene open | Open a scene to see exactly how it will look. | zoom, highlight |
-| **6** | **Arrange Scenes** | **Arrange your scenes to tell the story your way.** | highlight the list |
-| | | **Move them, remove them, or split one into steps.** | zoom, highlight one scene with two steps |
-| **7** | **Add scene dialog** | **And add a new scene whenever you need one.** | zoom, highlight the dialog |
+| **6** | **Arrange Scenes** | **Put your scenes in the order you want.** | highlight scenes 2 and 3 |
+| | | **Move them, remove them, or split one into steps.** | blur, highlight one scene with two steps |
+| **7** | **Add scene dialog** | **And add new ones anytime.** | zoom, highlight the dialog |
 | 8 | Edit Scenes, words | Type what the voice should say, and it becomes the subtitle too. | blur, highlight |
 | 9 | Edit Scenes, effects | Add effects to guide the viewer's eye. | zoom, highlight |
 | | | The preview updates at once. | zoom, highlight |
@@ -74,7 +74,7 @@ New or changed parts are in bold. Everything else keeps its current words and ef
 | 13 | Finished video | Watch your video, or download it with its subtitles. | highlight |
 | 14 | Title card | Now make your own. | |
 
-- If it runs over 65 seconds, row 7 goes.
+- If it runs over 65 seconds, row 7 goes. Rows 6 and 7 were shortened to fit, with the user's approval: the finished video is 64.5 seconds.
 - The Acme Orders project is really built while filming. It gets the second step seen in row 6 and the closing title card added in row 7,
   so the config file and finished video in rows 11 to 13 match **(my call)**.
 

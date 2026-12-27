@@ -1,5 +1,7 @@
 # Sample video: one story, start to finish
 
+> The current script and pictures are in [the home page and video design](2026-12-27-home-page-and-video-design.md). The story below still holds.
+
 ## Why
 The sample video predates most of the app. It never shows creating a project, the config view, opening a scene, editing
 effects, or a video being made. It should show someone who hasn't seen ss2vid what they would do with it, not list its controls.

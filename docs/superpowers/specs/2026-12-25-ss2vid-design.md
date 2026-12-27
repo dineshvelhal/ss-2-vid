@@ -239,12 +239,13 @@ Created with the `new-project` generator in `streamlit-base`, using `--no-git`, 
 
 ## 14. The sample video
 
-The sample video tells one story in about a minute: a few screenshots of a product become a finished video in the app. Its script is in [the story design](2026-12-26-sample-video-story-design.md).
+The sample video tells one story in about a minute: a few screenshots of a product become a finished video in the app. It goes through the home page, a new project, Arrange Scenes, Edit Scenes and Generate. The script is in [the home page and video design](2026-12-27-home-page-and-video-design.md), and the reasons for the story are in [the story design](2026-12-26-sample-video-story-design.md).
 
 - The product inside the app, "Acme Orders", is made up. No real name, email or folder path appears.
 - Screenshots are of the real app at 1920x1080 with 2x scaling, giving 3840x2160 images.
 - Things behind a click are shown closed, then open, because the video is made of still images.
 - Screenshots, logo and config are saved in the repo. The sample can be rendered without running the app.
+- `examples/demo-video/film/film.py` takes every screenshot again after the app changes, and updates the focus areas. It uses a temporary projects folder and never changes the narration.
 
 ## 15. Testing
 

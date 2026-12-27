@@ -285,12 +285,13 @@ def film_app(camera: Camera, acme: list[Path], areas: dict[str, ss2vid.Box]) -> 
     camera.click("save")
     camera.open("Generate")
     config = page.get_by_test_id("stExpander")
-    camera.shoot("09-generate.png", picture_box(camera.rect(config), pad=6))
+    camera.shoot("09-generate.png", picture_box(camera.rect(config), pad=3))
 
     config.locator("summary").click()
     page.get_by_test_id("stCode").wait_for()
     page.wait_for_timeout(600)  # the section opens smoothly
-    camera.shoot("10-config.png", picture_box(camera.rect(page.get_by_test_id("stCode"))))
+    text = {**camera.rect(page.get_by_test_id("stCode")), "width": 750}  # the lines are short; a full-width area can't zoom
+    camera.shoot("10-config.png", picture_box(text))
 
     config.locator("summary").click()
     page.wait_for_timeout(600)
@@ -298,7 +299,7 @@ def film_app(camera: Camera, acme: list[Path], areas: dict[str, ss2vid.Box]) -> 
     page.mouse.move(WINDOW[0] - 5, WINDOW[1] - 5)
     page.get_by_text("Drawing the pictures").wait_for(timeout=300_000)
     page.wait_for_function("document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') >= 40", timeout=300_000)
-    camera.shoot("11-progress.png", picture_box(camera.rect(page.get_by_test_id("stProgress")), pad=10), still=False)
+    camera.shoot("11-progress.png", picture_box(camera.rect(page.get_by_test_id("stProgress")), pad=3), still=False)
 
     page.get_by_text("The video is ready").wait_for(timeout=600_000)
     page.wait_for_function("document.querySelector('video')?.readyState === 4")

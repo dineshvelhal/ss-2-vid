@@ -28,6 +28,9 @@ Make the sample video:
 ss2vid render examples/demo-video/demo.yaml
 ```
 
+If you change `demo-app`, one command takes the sample's screenshots again. See
+[Filming the sample video](examples/demo-video/film/README.md).
+
 ## Your first video
 
 Put a screenshot and this `demo.yaml` in a folder:
