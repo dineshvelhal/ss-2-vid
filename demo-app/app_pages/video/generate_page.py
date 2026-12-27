@@ -2,8 +2,9 @@ import logging
 
 import streamlit as st
 
+from lib.edits import has_unsaved_edits
 from lib.icons import CANCEL_ICON, DOWNLOAD_ICON, GENERATE_ICON
-from lib.projects import (cached_issues, current_project, fingerprint, has_unsaved_edits, list_projects, load_or_explain,
+from lib.projects import (cached_issues, current_project, fingerprint, list_projects, load_or_explain,
                           show_config, show_issues)
 from lib.render_jobs import get_jobs
 from lib.st_lib import page_header, show_error, show_info, show_success, show_warning
@@ -45,7 +46,7 @@ def progress() -> None:
 
 
 if has_unsaved_edits(entry.config):
-    show_warning("You have unsaved changes on the Edit Scenes page. The video uses the saved version.")
+    show_warning("You have unsaved changes to the scenes. The video uses the saved version.")
 
 with st.expander(f"Config file: {entry.config.name}", expanded=broken):
     show_config(entry.config)

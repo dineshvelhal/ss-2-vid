@@ -2,8 +2,9 @@ import logging
 
 import streamlit as st
 
+from lib.edits import has_unsaved_edits
 from lib.icons import PROJECT_ICON
-from lib.projects import (cached_issues, cached_still, fingerprint, has_unsaved_edits, load_or_explain,
+from lib.projects import (cached_issues, cached_still, fingerprint, load_or_explain,
                           project_switcher, scene_name, show_config, show_issues)
 from lib.st_lib import page_header, show_warning
 
@@ -25,7 +26,7 @@ scenes_tab, config_tab = st.tabs(["Scenes", "Config file"])
 
 with config_tab:
     if has_unsaved_edits(entry.config):
-        show_warning("You have unsaved changes on the Edit Scenes page. This is the saved file, without them.")
+        show_warning("You have unsaved changes to the scenes. This is the saved file, without them.")
     show_config(entry.config)
 
 with scenes_tab:

@@ -1,5 +1,6 @@
 import pytest
-from video_helpers import EDIT_PAGE, PROJECT_PAGE, open_page, projects, switch_project, texts  # noqa: F401
+from video_helpers import (EDIT_PAGE, GENERATE_PAGE, PROJECT_PAGE, open_page, projects, switch_project,  # noqa: F401
+                           texts)
 
 
 def field(at, label):
@@ -143,3 +144,12 @@ def test_title_card_has_no_effect_fields(projects):
     projects()
     at = open_page(EDIT_PAGE)
     assert not at.multiselect
+
+
+def test_unsaved_warning_covers_both_pages(projects):
+    projects()
+    at = open_page(EDIT_PAGE)
+    field(at, "Title").set_value("Mine").run()
+    for page in (PROJECT_PAGE, GENERATE_PAGE):
+        at.switch_page(page).run()
+        assert "You have unsaved changes to the scenes." in at.warning[0].value

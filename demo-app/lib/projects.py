@@ -175,12 +175,6 @@ def show_config(config: Path) -> None:
     st.code(text, language="yaml", line_numbers=True, wrap_lines=True)
 
 
-def has_unsaved_edits(config: Path) -> bool:
-    """Whether the Edit Scenes page holds changes to this project that aren't in its file yet."""
-    edit = st.session_state.get("edit")
-    return bool(edit and edit["dirty"] and edit["config"] == config)
-
-
 def show_issues(issues: list[ss2vid.Issue]) -> None:
     for issue in issues:
         (show_error if issue.level == "error" else show_warning)(issue.message)
