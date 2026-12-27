@@ -387,6 +387,8 @@ def add_step(project: Project, scene: int) -> int:
 def move_scene(project: Project, scene: int, to: int) -> None:
     _find_scene(project, scene)
     _find_scene(project, to)
+    if to == scene:
+        return
     _change(project, "order", lambda project: project.scenes.insert(to - 1, project.scenes.pop(scene - 1)),
             lambda text: move_item(text, scene, None, to))
 
@@ -400,6 +402,8 @@ def move_step(project: Project, scene: int, step: int, to: int) -> None:
         steps = project.scenes[scene - 1].steps
         steps.insert(to - 1, steps.pop(step - 1))
 
+    if to == step:
+        return
     _change(project, "order", apply, lambda text: move_item(text, scene, step, to))
 
 

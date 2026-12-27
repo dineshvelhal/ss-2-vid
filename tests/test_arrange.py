@@ -262,3 +262,12 @@ def test_adding_works_without_a_file(write):
     project = Project([Scene(title="A")])
     assert project.add_scene(image=image) == 2 and project.add_step(2) == 2
     assert project.scenes[1].image == image
+
+
+def test_moving_to_the_same_place_does_nothing(write):
+    path = write(CONFIG)
+    project = load(path)
+    project.move_step(3, 1, 1)
+    project.move_scene(2, 2)
+    project.save()
+    assert path.read_text(encoding="utf-8") == CONFIG
