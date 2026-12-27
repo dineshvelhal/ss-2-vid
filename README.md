@@ -2,7 +2,8 @@
 
 Turn screenshots into a narrated product demo video: smooth zooms, highlights, subtitles, title cards and a logo.
 Make and edit your videos in the ss2vid app, a Streamlit app that opens in your browser. Everything runs on your own
-computer, No data is sent over the network. No need for a paid LLM service, because the voice is generated locally.
+computer. Your screenshots and narration never leave it. No need for a paid LLM service, because the voice is generated
+locally.
 
 ![The Edit Scenes page, with the narration and effects of a scene beside its preview](examples/demo-video/08-effects.png)
 

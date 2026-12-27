@@ -6,6 +6,9 @@
 address = "localhost"         # only this computer can open the app, because it has no login
 enableStaticServing = true   # serves ./static at app/static/...
 
+[browser]
+gatherUsageStats = false     # send no usage statistics to Streamlit
+
 [client]
 showSidebarNavigation = true
 toolbarMode = "minimal"   # menu shows only items from st.set_page_config (About) plus the light/dark picker
