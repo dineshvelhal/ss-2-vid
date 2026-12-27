@@ -5,7 +5,9 @@ Make and edit your videos in the ss2vid app, a Streamlit app that opens in your 
 computer. Your screenshots and narration never leave it. No need for a paid LLM service, because the voice is generated
 locally.
 
-![The Edit Scenes page, with the narration and effects of a scene beside its preview](examples/demo-video/08-effects.png)
+This one-minute video was made with ss2vid itself:
+
+https://github.com/user-attachments/assets/1930325b-4411-431b-9df1-eb8aa3deb54f
 
 Each video is described in a plain text config file, which the app writes for you. You can also edit that file yourself
 and use the [command line](#without-the-app) or [Python](#use-it-from-python).
@@ -46,6 +48,8 @@ Then work through the pages in the sidebar:
 3. **Edit Scenes:** type the narration, which becomes the subtitle too. Add `zoom`, `highlight` or `blur` to guide the
    viewer's eye. The preview updates as you go. Choose **Save** when you're happy with it.
 4. **Generate:** choose **Generate video**, then watch it, or download it with its subtitles.
+
+![The Edit Scenes page, with the narration and effects of a scene beside its preview](examples/demo-video/08-effects.png)
 
 **To choose where an effect goes,** run this in a second terminal in the main folder, with your own project and file name:
 
