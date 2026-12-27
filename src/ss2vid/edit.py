@@ -112,6 +112,11 @@ def _line_end(text: str, at: int) -> int:
 
 def _pair_end(text: str, name: Node, value: Node) -> int:
     """Where a value's own text ends, before any space, comment or blank line that follows it."""
+    if value.start_mark.index < name.end_mark.index:  # *name, whose value is written further up
+        alias = re.compile(r"\s*:\s*\*[^\s,\[\]{}]+").match(text, name.end_mark.index)
+        if not alias:
+            raise ValueError("The end of this setting was not found.")
+        return alias.end()
     if _is_empty(value):
         return text.index(":", name.end_mark.index) + 1
     if isinstance(value, ScalarNode) and value.style in ("|", ">"):
@@ -133,4 +138,6 @@ def _end(text: str, node: Node) -> int:
     if isinstance(node, ScalarNode) or node.flow_style or not node.value:
         return node.end_mark.index
     last = node.value[-1]
+    if isinstance(last, Node) and last.start_mark.index < node.value[max(len(node.value) - 2, 0)].start_mark.index:
+        raise ValueError("The list ends in a value that is written further up.")
     return _pair_end(text, *last) if isinstance(node, MappingNode) else _end(text, last)

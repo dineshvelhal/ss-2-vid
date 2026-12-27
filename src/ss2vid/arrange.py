@@ -1,6 +1,7 @@
 """Add, move and remove scenes and steps in the text of a config file, keeping comments and layout.
 
-A list is split into its items and the gaps between them. An item takes the comments directly above it along.
+A list is split into its items and the gaps between them. An item takes along the comments directly above it, and those
+at its end that are indented further than its dash.
 Gaps hold blank lines, commas and other comments, and never move.
 """
 from __future__ import annotations
@@ -15,7 +16,9 @@ from .edit import _child, _end, _find, _gap, _line_end, _pair_end, _quoted
 
 def move_item(text: str, scene: int, step: int | None, to: int) -> str:
     """``text`` with a scene, or one of its steps, moved to position ``to``."""
-    spans = _spans(text, _list(text, scene, step))
+    node = _list(text, scene, step)
+    spans = _spans(text, node)
+    _refuse_loose_comments(text, node, spans)
     items = [text[start:end] for start, end in spans]
     items.insert(to - 1, items.pop((step or scene) - 1))
     for (start, end), item in reversed(list(zip(spans, items))):
@@ -60,6 +63,7 @@ def _add(text: str, node: SequenceNode, after: int, settings: list[str], spaced:
     """``spaced`` says whether to leave a blank line when the list has only one item to go by."""
     spans = _spans(text, node)
     if node.flow_style:
+        _refuse_loose_comments(text, node, spans)
         item, between = f"{{ {', '.join(settings)} }}", ", "
     else:
         newline = _newline(text)
@@ -87,7 +91,8 @@ def _with_steps(text: str, scene: int) -> str:
     start = _dash_line(text, node.start_mark.index, dash)
     end = _spans(text, scenes)[scene - 1][1]
     newline = _newline(text)
-    lines = (text[start:start + dash] + " " + text[start + dash + 1:end]).split(newline)
+    lines = (text[start:start + dash] + " " + text[start + dash + 1:end]).split("\n")
+    lines = [line.removesuffix("\r") for line in lines]  # a file can have both kinds of line ending
     name, value = node.value[at]
     first = text.count("\n", 0, start)
     if value.end_mark.line != name.start_mark.line:
@@ -97,7 +102,9 @@ def _with_steps(text: str, scene: int) -> str:
     if len(names) == 1:
         lines.append(" " * margin + 'say: ""')
     lines = [" " * 4 + line if line.strip() else line for line in lines]
-    setting = next(n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#"))
+    setting = next((n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#")), None)
+    if setting is None:
+        raise ValueError("The scene's settings were not found.")
     lines[setting] = " " * (margin + 2) + "- " + lines[setting][margin + 4:]
     lines = [image[:dash] + "-" + image[dash + 1:], " " * margin + "steps:", *lines]
     return text[:start] + newline.join(lines) + text[end:]
@@ -133,12 +140,33 @@ def _spans(text: str, node: SequenceNode) -> list[tuple[int, int]]:
         for item in node.value:
             floor = spans[-1][1] + 1 if spans else 0
             start = _with_comments(text, _dash_line(text, item.start_mark.index, node.start_mark.column), floor)
-            end = _line_end(text, _end(text, item))
+            end = _with_trailing_comments(text, _line_end(text, _end(text, item)), node.start_mark.column)
             spans.append((start, end - text[:end].endswith("\r")))
     # An item that repeats another through a YAML alias has that other item's place.
-    if any(start < end for (_, end), (start, _) in zip(spans, spans[1:])):
+    if any(end < start for start, end in spans) or any(start < end for (_, end), (start, _) in zip(spans, spans[1:])):
         raise ValueError("These items share their text.")
     return spans
+
+
+def _refuse_loose_comments(text: str, node: SequenceNode, spans: list[tuple[int, int]]) -> None:
+    """Between items in brackets, nothing says which item a comment is about."""
+    starts = [start for start, _ in spans[1:]] + [node.end_mark.index]
+    if node.flow_style and any("#" in text[end:start] for (_, end), start in zip(spans, starts)):
+        raise ValueError("A comment could end up beside the wrong item.")
+
+
+def _with_trailing_comments(text: str, end: int, column: int) -> int:
+    """The end of the last comment line after ``end`` that is indented further than ``column``, blank lines aside."""
+    at = end
+    while at < len(text):
+        stop = _line_end(text, at + 1)
+        line = text[at + 1:stop]
+        if line.strip():
+            if not line.lstrip().startswith("#") or len(line) - len(line.lstrip()) <= column:
+                break
+            end = stop
+        at = stop
+    return end
 
 
 def _dash_line(text: str, at: int, column: int) -> int:

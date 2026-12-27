@@ -271,3 +271,90 @@ def test_moving_to_the_same_place_does_nothing(write):
     project.move_scene(2, 2)
     project.save()
     assert path.read_text(encoding="utf-8") == CONFIG
+
+
+TRAILING = """\
+scenes:
+  - image: a.png
+    say: A
+    # todo a
+{gap}  - image: b.png
+    steps:
+      - say: One
+        # effect: zoom
+
+        # todo one
+      - say: Two
+        # todo two
+    # todo b
+"""
+
+
+@pytest.mark.parametrize("gap", ["", "\n"])
+@pytest.mark.parametrize("change, order, gone", [
+    (lambda p: p.move_scene(2, 1), ["b.png", "One", "effect", "todo one", "Two", "todo two", "todo b", "a.png", "todo a"], 0),
+    (lambda p: p.move_step(2, 2, 1), ["todo a", "b.png", "Two", "todo two", "One", "effect", "todo one", "todo b"], 0),
+    (lambda p: p.remove_scene(1), ["b.png", "One", "effect", "todo one", "Two", "todo two", "todo b"], 1),
+    (lambda p: p.remove_scene(2), ["a.png", "todo a"], 4),
+    (lambda p: p.remove_step(2, 2), ["todo a", "b.png", "One", "effect", "todo one", "todo b"], 1),
+    (lambda p: p.add_scene(title="New"), ["todo a", "b.png", "todo two", "todo b", "New"], 0),
+    (lambda p: p.add_step(1), ["a.png", "say: A", "todo a", '- say: ""', "b.png"], 0),
+    (lambda p: p.add_step(2), ["b.png", "todo one", "Two", "todo two", '- say: ""', "todo b"], 0),
+])
+def test_comments_at_the_end_stay_with_their_scene_or_step(write, gap, change, order, gone):
+    path = write(TRAILING.replace("{gap}", gap))
+    check_saved(path, change)
+    text = path.read_text(encoding="utf-8")
+    places = [text.index(words) for words in order]
+    assert places == sorted(places), text
+    assert text.count("#") == 5 - gone
+
+
+ALIASES = """\
+scenes:
+  - image: a.png
+    focus: &f [1, 2, 300, 400]
+
+  # part two
+
+  - image: b.png
+    say: B
+    focus: *f
+  - title: C
+  - title: D
+"""
+
+
+@pytest.mark.parametrize("change", [
+    lambda p: p.move_scene(3, 4), lambda p: p.remove_scene(2), lambda p: p.move_scene(2, 4), lambda p: p.add_step(2),
+    lambda p: p.add_scene(title="New", after=2),
+])
+def test_repeated_settings_can_be_arranged_when_it_is_safe(write, change):
+    path = write(ALIASES)
+    check_saved(path, change)
+    text = path.read_text(encoding="utf-8")
+    assert text.count("# part two") == 1 and text.count("\n\n") <= 2 + ("New" in text)
+
+
+def test_scene_can_be_added_after_one_that_ends_in_a_repeated_setting(write):
+    check_saved(write("scenes:\n  - image: a.png\n    focus: &f [1, 2, 300, 400]\n  - image: b.png\n    focus: *f\n"),
+                lambda p: p.add_scene(title="New"))
+
+
+def test_mixed_line_endings_can_get_a_step(write):
+    path = write("# x\r\nscenes:\n  - image: a.png\n    say: A\n  - title: B\n")
+    project = load(path)
+    project.add_step(1)
+    project.save()
+    assert load(path) == project
+
+
+@pytest.mark.parametrize("change", [
+    lambda p: p.move_scene(1, 2), lambda p: p.add_scene(title="New"), lambda p: p.add_scene(title="New", after=1),
+])
+def test_comments_between_items_in_brackets_are_left_to_the_user(write, change):
+    path = write("scenes: [\n  { title: A },  # note A\n  { title: B }  # note B\n]\n")
+    project = load(path)
+    with pytest.raises(ValueError, match="in the file"):
+        change(project)
+    assert project == load(path)
