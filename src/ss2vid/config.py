@@ -26,6 +26,12 @@ CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 PROJECT_KEYS = ("output", "size", "fps", "voice", "logo", "style", "scenes")
 CARD_STEP_KEYS = ("say", "subtitle", "duration")
 STEP_KEYS = ("say", "focus", "effect", "subtitle", "duration")
+CARD_KEYS = ("title", "tagline", *CARD_STEP_KEYS)
+SCENE_KEYS = ("image", "steps", *STEP_KEYS)
+VOICE_KEYS = ("engine", "name", "speed")
+LOGO_KEYS = ("image", "corner")
+STYLE_KEYS = ("accent", "background", "text", "font")
+SUBTITLE_KEYS = ("text", "position")
 
 
 @dataclass
@@ -172,7 +178,7 @@ class _Reader:
             project.size = (int(size[0]), int(size[1]))
 
     def read_voice(self, data: dict) -> Voice:
-        section = self.section(data, "voice", ("engine", "name", "speed"))
+        section = self.section(data, "voice", VOICE_KEYS)
         speed = section.get("speed", 1.0)
         if not _is_number(speed) or not 0.5 <= speed <= 2:
             self.problem("voice speed must be a number between 0.5 and 2.", "voice")
@@ -182,7 +188,7 @@ class _Reader:
     def read_logo(self, data: dict) -> Logo | None:
         if data.get("logo") is None:
             return None
-        section = self.section(data, "logo", ("image", "corner"))
+        section = self.section(data, "logo", LOGO_KEYS)
         image = self.path(section, "image")
         if image is None:
             self.problem("logo needs an image, such as logo: { image: logo.png }.", "logo")
@@ -190,7 +196,7 @@ class _Reader:
         return Logo(image, self.choice(section, "corner", CORNERS, "top-right"))
 
     def read_style(self, data: dict) -> Style:
-        section = self.section(data, "style", ("accent", "background", "text", "font"))
+        section = self.section(data, "style", STYLE_KEYS)
         style = Style(font=self.path(section, "font"))
         for name in ("accent", "background", "text"):
             value = section.get(name)
@@ -213,8 +219,7 @@ class _Reader:
             stray = [key for key in ("steps", "focus", "effect") if key in data]
             if stray:
                 self.problem(f"a title card can't have {' or '.join(stray)}.", stray[0])
-            self.keys({k: v for k, v in data.items() if k not in stray}, ("title", "tagline", *CARD_STEP_KEYS),
-                      "a title card")
+            self.keys({k: v for k, v in data.items() if k not in stray}, CARD_KEYS, "a title card")
             title = self.text(data, "title")
             if title is None:
                 self.problem("title is empty.", "title")
@@ -224,7 +229,7 @@ class _Reader:
         if image is None:
             self.problem("image is empty.", "image")
         if "steps" not in data:
-            self.keys(data, ("image", "steps", *STEP_KEYS), "a scene")
+            self.keys(data, SCENE_KEYS, "a scene")
             return Scene(image=image, steps=[self.step(number, 1, data, check_keys=False)])
         if any(key in data for key in STEP_KEYS):
             self.problem(f"use either steps or {', '.join(STEP_KEYS)} directly on the scene, not both.", "steps")
@@ -281,7 +286,7 @@ class _Reader:
             hint = " For a title card's second line, use tagline." if "title" in data else ""
             self.problem(f"subtitle must be false or {{ text: ..., position: ... }}.{hint}", "subtitle")
             return Subtitle()
-        self.keys(value, ("text", "position"), "subtitle")
+        self.keys(value, SUBTITLE_KEYS, "subtitle")
         return Subtitle(self.text(value, "text"), self.choice(value, "position", POSITIONS, "auto"))
 
     def duration(self, data: dict) -> float | None:
