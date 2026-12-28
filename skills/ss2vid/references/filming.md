@@ -37,6 +37,9 @@ that, so among close neighbours, such as the rows of a table or a field beside i
 `-8`. It applies to every area of the picture. `wait=False` takes the picture at once, for something in
 progress such as a progress bar.
 
+A page with a visible password field is refused, because it's usually the sign-in page. For a page where the field belongs, such as a settings
+page, add `password_fields=True`.
+
 "Still" means that images and fonts are loaded and nothing has moved for half a second. The helper can't know that data is still on its way, so after
 a click, wait for what the click should bring, as in the example.
 
@@ -94,8 +97,10 @@ they do, so run it in the background, or with a long time limit. Later filming u
 
 - It is kept outside the project, in the folder that the command prints. `--sign-out` deletes it. Offer that when the video is finished.
 - Use the same `address` for signing in and filming: `localhost` and `127.0.0.1` count as different apps.
-- "asks to sign in again" means that it has expired. Run `--sign-in` again. Many local apps forget everyone when they restart, so keep the app
+- "The page has a password field" usually means that the sign-in has expired or was deleted. Run `--sign-in` again. Many local apps forget everyone when they restart, so keep the app
   running from the sign-in until the filming is done.
+- The helper recognises a sign-in page only by its password field. When the first page asks for an email address only, wait for something that only a
+  signed-in user sees before you take the picture: `page.get_by_text("Your orders").wait_for()`.
 - The command ends by saying where the sign-in is kept. Without that line, it was cut short: run it again.
 - Some apps keep the sign-in only for one tab (in session storage), and some sign-in pages refuse automated browsers. Then ask the user for the
   screenshots: a 1920x1080 window at 2x scaling, with the browser's developer tools.

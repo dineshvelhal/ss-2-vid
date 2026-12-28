@@ -1,6 +1,6 @@
 # A skill that lets coding assistants make ss2vid videos: design
 
-Status: approved on 2026-12-27. Nothing is built yet.
+Status: approved and built on 2026-12-27. `film.py --keep` and `password_fields` were added while building.
 Date: 2026-12-27
 
 Items marked **(my call)** were filled in while writing and have not been discussed.

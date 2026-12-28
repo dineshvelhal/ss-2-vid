@@ -208,7 +208,7 @@ class Shop(BaseHTTPRequestHandler):
     def do_GET(self):
         signed_in = "sid=1" in self.headers.get("Cookie", "")
         body = (WELCOME if signed_in else SIGN_IN) if self.path == "/private" else PAGES.get(self.path)
-        self.send_response(200 if body else 404)
+        self.send_response(200 if body else 401 if self.path == "/refused" else 404)
         if self.path == "/enter":
             self.send_header("Set-Cookie", "sid=1; Path=/")  # lasts until the browser closes
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -313,6 +313,13 @@ def test_focus_problems_are_named(cam, focus, problem):
         cam.shoot("a.png", focus=focus)
 
 
+def test_a_negative_pad_can_not_swallow_the_area(cam):
+    cam.open()
+    cam.shoot("a.png", focus=".row >> nth=0", pad=-8)
+    with pytest.raises(camera.FilmError, match=r"b\.png: .*pad"):
+        cam.shoot("b.png", focus=[".row >> nth=0"], pad=-25)
+
+
 def test_bad_names(cam):
     cam.open()
     cam.shoot("a.png")
@@ -408,15 +415,57 @@ def test_a_session_sign_in_survives_closing_the_browser(temp_cache, shop, tmp_pa
         assert page.evaluate("[innerWidth, innerHeight, devicePixelRatio]") == [1920, 1080, 2]
 
 
-def test_an_expired_sign_in_stops_filming(shop, tmp_path):
-    with browser() as page:
-        with pytest.raises(camera.FilmError, match="--sign-in"):
-            camera.Camera(page, shop, tmp_path, signed_in=True).open("/private")
-
-
-def test_a_sign_in_page_can_be_filmed_without_a_sign_in(cam):
+def test_a_sign_in_page_is_not_filmed_by_accident(cam, tmp_path):
+    """However it was reached: by address, or by a click after the sign-in expired."""
     cam.open("/private")
-    cam.shoot("a.png")
+    with pytest.raises(camera.FilmError, match=r"a\.png.*--sign-in.*password_fields=True"):
+        cam.shoot("a.png")
+    cam.open("/")
+    cam.page.evaluate("location.href = '/private'")
+    with pytest.raises(camera.FilmError, match="--sign-in"):
+        cam.shoot("a.png")
+    assert not (tmp_path / "a.png").exists()
+
+
+def test_a_page_with_a_password_field_can_be_filmed_on_purpose(cam):
+    cam.open("/private")
+    cam.shoot("a.png", focus="input", password_fields=True)
+
+
+def test_a_refused_page_mentions_the_sign_in(cam):
+    with pytest.raises(camera.FilmError, match="401.*--sign-in"):
+        cam.open("/refused")
+
+
+def test_waiting_for_a_private_page_mentions_the_sign_in(video, shop):
+    result = run_film(video, shop, "camera.open('/private'); camera.page.get_by_text('Welcome').wait_for(timeout=1000)")
+    assert result.returncode == 1 and "--sign-in" in result.stderr
+
+
+def test_the_sign_in_is_private(tmp_path, monkeypatch):
+    """Other people on the same computer must not be able to read it. Windows does this for the user's folder."""
+    modes, chmod = {}, Path.chmod
+    monkeypatch.setattr(Path, "chmod", lambda self, mode, **k: (modes.__setitem__(self.name, mode), chmod(self, mode, **k))[1])
+
+    class Context:
+        def cookies(self):
+            return [{"name": "sid", "expires": -1}]
+    profile = tmp_path / "browser" / "abc"
+    camera.make_profile(profile)
+    camera.save_cookies(Context(), profile)
+    assert modes == {"browser": 0o700, "abc": 0o700, "session.json": 0o600}
+    if sys.platform != "win32":
+        assert (profile / "session.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_closing_the_window_while_cookies_are_saved(tmp_path):
+    class Context:
+        pages = ["the last page"]
+
+        def cookies(self):
+            self.pages = []
+            return []
+    camera.keep_cookies(Context(), tmp_path)
 
 
 def test_film_uses_the_saved_sign_in(temp_cache, shop, video):
@@ -491,3 +540,12 @@ def test_links_visited_earlier_look_new(shop, tmp_path):
             page.get_by_text("Sales").wait_for()
             page.wait_for_timeout(1500)  # the browser writes its history a little later
     assert colours[0] == colours[1]
+
+
+def test_a_missing_project_is_explained_before_filming(video, shop, tmp_path):
+    script = video / "film" / "look.py"
+    script.write_text(f"from camera import film\nfilm(lambda c: 1 / 0, {shop!r}, project={str(tmp_path / 'none')!r})\n",
+                      encoding="utf-8")
+    result = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+    assert result.returncode == 1 and "Traceback" not in result.stderr
+    assert "doesn't exist" in result.stderr and "--keep" in result.stderr

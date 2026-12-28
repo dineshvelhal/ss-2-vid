@@ -27,6 +27,7 @@ PICTURE = (WINDOW[0] * SCALE, WINDOW[1] * SCALE)
 
 Boxes = dict[str, list[ss2vid.Box | None]]  # picture name -> a focus area for each step; empty: only the picture
 
+SIGN_IN = "If the app asks to sign in, run film.py --sign-in, and film after that."
 STILL = 0.5  # seconds without a change before a page counts as finished
 
 # Whether the page is still busy, and a description that changes when anything moves.
@@ -185,10 +186,30 @@ def profile_folder(project: Path, address: str) -> Path:
     return cache_dir() / "browser" / hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
+def make_profile(profile: Path) -> None:
+    """Make the folder for a sign-in, which only this user may read."""
+    profile.mkdir(parents=True, exist_ok=True)
+    for folder in (profile.parent, profile):
+        folder.chmod(0o700)
+
+
 def save_cookies(context, profile: Path) -> None:
     """Keep the cookies that the browser would forget when it closes."""
     cookies = [cookie for cookie in context.cookies() if cookie["expires"] == -1]
-    (profile / "session.json").write_text(json.dumps(cookies), encoding="utf-8")
+    saved = profile / "session.json"
+    saved.touch()
+    saved.chmod(0o600)
+    saved.write_text(json.dumps(cookies), encoding="utf-8")
+
+
+def keep_cookies(context, profile: Path) -> None:
+    """Save the cookies until the window is closed, because they can't be read after that."""
+    while True:
+        save_cookies(context, profile)
+        pages = context.pages
+        if not pages:
+            return
+        pages[0].wait_for_timeout(250)
 
 
 def restore_cookies(context, profile: Path) -> None:
@@ -199,7 +220,7 @@ def restore_cookies(context, profile: Path) -> None:
 
 def _sign_in(address: str, profile: Path) -> None:
     """Let the person sign in themselves, in a window they can see, until they close it."""
-    profile.mkdir(parents=True, exist_ok=True)
+    make_profile(profile)
     with open_browser(profile=profile, visible=True) as page:
         from playwright.sync_api import Error
         context = page.context
@@ -209,9 +230,7 @@ def _sign_in(address: str, profile: Path) -> None:
             raise FilmError(f"{address} can't be opened. Is the app running? ({_first_line(e)})") from e
         print("Sign in, then close the window.", flush=True)
         with suppress(Error):  # closing the window ends the loop
-            while context.pages:
-                save_cookies(context, profile)  # they can't be read once it's closed
-                context.pages[0].wait_for_timeout(250)
+            keep_cookies(context, profile)
     print(f"The sign-in is kept in {profile}. Delete it with: python film.py --sign-out")
 
 
@@ -220,8 +239,8 @@ def _sign_in(address: str, profile: Path) -> None:
 class Camera:
     """Takes the pictures. ``page`` is the ordinary Playwright page: use it to click, type and scroll."""
 
-    def __init__(self, page, address: str, folder: Path, *, signed_in: bool = False):
-        self.page, self.address, self.folder, self.signed_in = page, address, folder, signed_in
+    def __init__(self, page, address: str, folder: Path):
+        self.page, self.address, self.folder = page, address, folder
         self.boxes: Boxes = {}
 
     def open(self, path: str = "/") -> None:
@@ -233,10 +252,12 @@ class Camera:
         except Error as e:
             raise FilmError(f"{url} can't be opened. Is the app running? ({_first_line(e)})") from e
         if response and response.status >= 400:
-            raise FilmError(f"{url} answered with error {response.status}.")
+            sign_in = f" {SIGN_IN}" if response.status in (401, 403) else ""
+            raise FilmError(f"{url} answered with error {response.status}.{sign_in}")
         self.settle()
-        if self.signed_in and self.page.locator("input[type=password]:visible").count():
-            raise FilmError(f"{url} asks to sign in again. Run film.py --sign-in, and film after that.")
+
+    def has_password_field(self) -> bool:
+        return self.page.locator("input[type=password]:visible").count() > 0
 
     def settle(self, seconds: float = 15) -> None:
         """Wait until the page is still: loaded, drawn, and nothing moving except endless animations."""
@@ -257,12 +278,13 @@ class Camera:
         raise FilmError(f"The page is still changing after {seconds:g} seconds. If that's intended, such as for a progress "
                         "bar, use shoot(..., wait=False).")
 
-    def shoot(self, name: str, focus=None, *, wait: bool = True, pad: float = 8) -> None:
+    def shoot(self, name: str, focus=None, *, wait: bool = True, pad: float = 8, password_fields: bool = False) -> None:
         """Take a picture of the window.
 
         ``focus`` has an entry for each step of the scene: a selector or locator, a list of them for the area around all
         of them, or None for a step to leave alone. Without ``focus``, only the picture is updated.
-        ``pad`` is the space around each area. ``wait=False`` takes the picture at once.
+        ``pad`` is the space around each area. ``wait=False`` takes the picture at once. A page with a password field is
+        refused, because it's usually the sign-in page, unless ``password_fields=True``.
         """
         if Path(name).name != name or not name.endswith(".png"):
             raise FilmError(f"{name} can't be used. Give the picture a plain name that ends in .png.")
@@ -270,6 +292,9 @@ class Camera:
             raise FilmError(f"{name} is taken twice. Give each picture its own name.")
         if wait:
             self.settle()
+        if not password_fields and self.has_password_field():
+            raise FilmError(f"{name}: the page has a password field. {SIGN_IN} If the field belongs in the picture, use "
+                            "shoot(..., password_fields=True).")
         entries = [] if focus is None else focus if isinstance(focus, (list, tuple)) else [focus]
         boxes = [None if entry is None else self._box(name, entry, pad) for entry in entries]
         self.page.screenshot(path=self.folder / name)
@@ -280,7 +305,10 @@ class Camera:
         targets = entry if isinstance(entry, (list, tuple)) else [entry]
         if not targets:
             raise FilmError(f"{name}: a focus area is empty. Use None for a step without one.")
-        return picture_box(*(self._rect(name, target) for target in targets), pad=pad)
+        box = picture_box(*(self._rect(name, target) for target in targets), pad=pad)
+        if box.w <= 0 or box.h <= 0:
+            raise FilmError(f"{name}: pad={pad:g} leaves nothing of {entry}. Use a larger pad.")
+        return box
 
     def _rect(self, name: str, target) -> dict:
         locator = self.page.locator(target) if isinstance(target, str) else target
@@ -350,10 +378,12 @@ def _film(shots: Callable[[Camera], None], address: str, project: Path, dark: bo
           profile: Path | None, keep: Path | None) -> Boxes:
     if keep and (keep / "demo.yaml").exists():
         raise FilmError(f"{keep} is a video project, because it has a demo.yaml. Choose another folder for --keep.")
+    if not keep and not project.is_dir():
+        raise FilmError(f"The folder {project} doesn't exist. Create it, or use --keep FOLDER to only look around.")
     with tempfile.TemporaryDirectory(prefix="ss2vid-film-", ignore_cleanup_errors=True) as folder:
         with open_browser(dark=dark, profile=profile) as page:
             from playwright.sync_api import Error
-            camera = Camera(page, address, Path(folder), signed_in=profile is not None)
+            camera = Camera(page, address, Path(folder))
             if profile:
                 restore_cookies(page.context, profile)
             print("Filming.", flush=True)
@@ -361,7 +391,10 @@ def _film(shots: Callable[[Camera], None], address: str, project: Path, dark: bo
                 shots(camera)
             except Error as e:
                 last = list(camera.boxes)[-1] if camera.boxes else "the start"
-                raise FilmError(f"Filming stopped after {last}: {_first_line(e)}") from e
+                sign_in = ""
+                with suppress(Error):  # the page may be gone
+                    sign_in = f" {SIGN_IN}" if camera.has_password_field() else ""
+                raise FilmError(f"Filming stopped after {last}: {_first_line(e)}{sign_in}") from e
         if keep:
             shutil.copytree(folder, keep, dirs_exist_ok=True)
             return camera.boxes

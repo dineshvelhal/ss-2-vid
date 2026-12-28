@@ -128,7 +128,7 @@ Suggest adding `*.mp4`, `*.srt` and `preview/` to the project's `.gitignore`. Do
 ## Changing a video later
 
 - **Words, effects or colours:** edit `demo.yaml` and render again. Unchanged narration isn't generated again. No filming.
-- **The app looks different:** start the app and run `python film/film.py`, after `--sign-in` if the sign-in has expired. It replaces the pictures and focus areas, and keeps the
+- **The app looks different:** start the app and run `python film/film.py`, after `--sign-in` if the sign-in has expired or was deleted. It replaces the pictures and focus areas, and keeps the
   narration, effects and comments. Then check as in step 6.
 - **A new step on a picture:** add it to `demo.yaml` first, then its entry to `focus` in `film.py`, and film.
 - **A new picture:** add it to `film.py` and film, then add its scene to `demo.yaml`.
