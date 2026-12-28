@@ -5,6 +5,9 @@ https://github.com/dineshvelhal/ss-2-vid
 """
 from __future__ import annotations
 
+import argparse
+import hashlib
+import json
 import os
 import shutil
 import sys
@@ -13,9 +16,11 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import ss2vid
 from PIL import Image
+from ss2vid.voice import cache_dir
 
 WINDOW, SCALE = (1920, 1080), 2
 PICTURE = (WINDOW[0] * SCALE, WINDOW[1] * SCALE)
@@ -135,33 +140,85 @@ def _replace_all(new: Path, project: Path, names: list[str]) -> None:
 # ---------------------------------------------------------------- the browser
 
 @contextmanager
-def open_browser(*, dark: bool = False) -> Iterator:
-    """A page in the installed Edge or Chrome, with an empty profile."""
+def open_browser(*, dark: bool = False, profile: Path | None = None, visible: bool = False) -> Iterator:
+    """A page in the installed Edge or Chrome, with an empty profile or the one in the folder ``profile``."""
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
         raise FilmError("Filming needs Playwright. Run: pip install playwright") from None
+    look = {"color_scheme": "dark" if dark else "light"}
+    if visible:
+        look["no_viewport"] = True
+    else:
+        look.update(viewport={"width": WINDOW[0], "height": WINDOW[1]}, device_scale_factor=SCALE)
     with sync_playwright() as playwright:
         for channel in ("msedge", "chrome"):
+            options = {"channel": channel, "headless": not visible}
             try:
-                browser = playwright.chromium.launch(channel=channel)
+                if profile:
+                    context = playwright.chromium.launch_persistent_context(profile, **options, **look)
+                else:
+                    context = playwright.chromium.launch(**options).new_context(**look)
                 break
-            except Error:
-                continue
+            except Error as e:
+                if profile and "is not found at" not in str(e):
+                    raise FilmError("The browser with your sign-in can't be opened. If the sign-in window is still open, "
+                                    f"close it and try again. ({_first_line(e)})") from e
         else:
             raise FilmError("Filming needs Microsoft Edge or Google Chrome.")
         try:
-            yield browser.new_page(viewport={"width": WINDOW[0], "height": WINDOW[1]}, device_scale_factor=SCALE,
-                                   color_scheme="dark" if dark else "light")
+            yield context.pages[0] if context.pages else context.new_page()
         finally:
-            browser.close()
+            with suppress(Error):  # the person may have closed it already
+                context.close()
 
+
+# ---------------------------------------------------------------- signing in
+
+def profile_folder(project: Path, address: str) -> Path:
+    """Where the sign-in for this project and app is kept, outside the project."""
+    site = urlsplit(address)
+    key = f"{project.resolve()}|{site.scheme}://{site.netloc}"
+    return cache_dir() / "browser" / hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
+def save_cookies(context, profile: Path) -> None:
+    """Keep the cookies that the browser would forget when it closes."""
+    cookies = [cookie for cookie in context.cookies() if cookie["expires"] == -1]
+    (profile / "session.json").write_text(json.dumps(cookies), encoding="utf-8")
+
+
+def restore_cookies(context, profile: Path) -> None:
+    saved = profile / "session.json"
+    if saved.is_file():
+        context.add_cookies(json.loads(saved.read_text(encoding="utf-8")))
+
+
+def _sign_in(address: str, profile: Path) -> None:
+    """Let the person sign in themselves, in a window they can see, until they close it."""
+    profile.mkdir(parents=True, exist_ok=True)
+    with open_browser(profile=profile, visible=True) as page:
+        from playwright.sync_api import Error
+        context = page.context
+        try:
+            page.goto(address)
+        except Error as e:
+            raise FilmError(f"{address} can't be opened. Is the app running? ({_first_line(e)})") from e
+        print("Sign in, then close the window.", flush=True)
+        with suppress(Error):  # closing the window ends the loop
+            while context.pages:
+                save_cookies(context, profile)  # they can't be read once it's closed
+                context.pages[0].wait_for_timeout(250)
+    print(f"The sign-in is kept in {profile}. Delete it with: python film.py --sign-out")
+
+
+# ---------------------------------------------------------------- taking pictures
 
 class Camera:
     """Takes the pictures. ``page`` is the ordinary Playwright page: use it to click, type and scroll."""
 
-    def __init__(self, page, address: str, folder: Path):
-        self.page, self.address, self.folder = page, address, folder
+    def __init__(self, page, address: str, folder: Path, *, signed_in: bool = False):
+        self.page, self.address, self.folder, self.signed_in = page, address, folder, signed_in
         self.boxes: Boxes = {}
 
     def open(self, path: str = "/") -> None:
@@ -175,6 +232,8 @@ class Camera:
         if response and response.status >= 400:
             raise FilmError(f"{url} answered with error {response.status}.")
         self.settle()
+        if self.signed_in and self.page.locator("input[type=password]:visible").count():
+            raise FilmError(f"{url} asks to sign in again. Run film.py --sign-in, and film after that.")
 
     def settle(self, seconds: float = 15) -> None:
         """Wait until the page is still: loaded, drawn, and nothing moving except endless animations."""
@@ -243,13 +302,31 @@ def _first_line(error: Exception) -> str:
 # ---------------------------------------------------------------- the command
 
 def film(shots: Callable[[Camera], None], address: str, *, dark: bool = False) -> None:
-    """Take the pictures and update the project: the folder above the one that holds film.py."""
+    """Take the pictures and update the project: the folder above the one that holds film.py.
+
+    ``film.py --sign-in`` opens a window to sign in to the app first, and ``--sign-out`` deletes that sign-in.
+    """
+    parser = argparse.ArgumentParser(description="Take the pictures of this video again.")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--sign-in", action="store_true", help="open a window to sign in to the app, before filming")
+    options.add_argument("--sign-out", action="store_true", help="delete the saved sign-in")
+    args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")  # older Windows consoles can't show every character
     project = Path(shots.__code__.co_filename).resolve().parents[1]
+    profile = profile_folder(project, address)
+    if args.sign_out:
+        shutil.rmtree(profile, ignore_errors=True)
+        if profile.exists():
+            sys.exit(f"Error: {profile} can't be deleted. Close the sign-in window and try again.")
+        print("The saved sign-in is deleted.")
+        return
     try:
-        unused = _film(shots, address, project, dark)
+        if args.sign_in:
+            _sign_in(address, profile)
+            return
+        unused = _film(shots, address, project, dark, profile if profile.is_dir() else None)
     except FilmError as e:
         print(f"Error: {e}\nNothing has changed in {project}.", file=sys.stderr)
         sys.exit(1)
@@ -260,11 +337,14 @@ def film(shots: Callable[[Camera], None], address: str, *, dark: bool = False) -
     print(f"Done. The pictures are in {project}. Next, run ss2vid validate and ss2vid preview on its demo.yaml.")
 
 
-def _film(shots: Callable[[Camera], None], address: str, project: Path, dark: bool) -> Boxes:
+def _film(shots: Callable[[Camera], None], address: str, project: Path, dark: bool,
+          profile: Path | None) -> Boxes:
     with tempfile.TemporaryDirectory(prefix="ss2vid-film-", ignore_cleanup_errors=True) as folder:
-        with open_browser(dark=dark) as page:
+        with open_browser(dark=dark, profile=profile) as page:
             from playwright.sync_api import Error
-            camera = Camera(page, address, Path(folder))
+            camera = Camera(page, address, Path(folder), signed_in=profile is not None)
+            if profile:
+                restore_cookies(page.context, profile)
             print("Filming.", flush=True)
             try:
                 shots(camera)

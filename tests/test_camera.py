@@ -198,11 +198,17 @@ PAGES = {
         document.getElementById("sales").style.width = `${300 + n++ % 50}px` }, 50)</script>""",
 }
 
+PAGES["/enter"] = "<p>You are signed in</p>"
+WELCOME, SIGN_IN = "<p>Welcome</p>", '<form><input type="password" aria-label="Password"></form>'
+
 
 class Shop(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = PAGES.get(self.path)
+        signed_in = "sid=1" in self.headers.get("Cookie", "")
+        body = (WELCOME if signed_in else SIGN_IN) if self.path == "/private" else PAGES.get(self.path)
         self.send_response(200 if body else 404)
+        if self.path == "/enter":
+            self.send_header("Set-Cookie", "sid=1; Path=/")  # lasts until the browser closes
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
         self.wfile.write((body or "Nothing here").encode())
@@ -376,3 +382,57 @@ def test_film_changes_nothing_when_a_shot_fails(video, shop):
     assert "stopped after 01-home.png" in result.stderr and "Nothing has changed" in result.stderr
     assert (video / "01-home.png").read_bytes() == b"old"
     assert {path.name for path in video.iterdir()} == {"film", "01-home.png"}
+
+
+# ---------------------------------------------------------------- signing in
+
+def test_profile_is_outside_the_project_and_separate(temp_cache, tmp_path):
+    one = camera.profile_folder(tmp_path / "one", "http://localhost:3000")
+    assert one.parent == temp_cache / "browser"
+    assert one == camera.profile_folder(tmp_path / "one", "http://localhost:3000/shop")
+    assert one != camera.profile_folder(tmp_path / "one", "http://localhost:4000")
+    assert one != camera.profile_folder(tmp_path / "two", "http://localhost:3000")
+
+
+def test_a_session_sign_in_survives_closing_the_browser(temp_cache, shop, tmp_path):
+    profile = camera.profile_folder(tmp_path, shop)
+    with browser(profile=profile) as page:
+        page.goto(f"{shop}/enter")
+        camera.save_cookies(page.context, profile)
+    with browser(profile=profile) as page:
+        camera.restore_cookies(page.context, profile)
+        page.goto(f"{shop}/private")
+        assert page.get_by_text("Welcome").is_visible()
+        assert page.evaluate("[innerWidth, innerHeight, devicePixelRatio]") == [1920, 1080, 2]
+
+
+def test_an_expired_sign_in_stops_filming(shop, tmp_path):
+    with browser() as page:
+        with pytest.raises(camera.FilmError, match="--sign-in"):
+            camera.Camera(page, shop, tmp_path, signed_in=True).open("/private")
+
+
+def test_a_sign_in_page_can_be_filmed_without_a_sign_in(cam):
+    cam.open("/private")
+    cam.shoot("a.png")
+
+
+def test_film_uses_the_saved_sign_in(temp_cache, shop, video):
+    profile = camera.profile_folder(video, shop)
+    with browser(profile=profile) as page:
+        page.goto(f"{shop}/enter")
+        camera.save_cookies(page.context, profile)
+    result = run_film(video, shop, "camera.open('/private'); camera.shoot('02.png', focus=['text=Welcome'])")
+    assert result.returncode == 0, result.stderr
+    assert "sid" not in result.stdout + result.stderr
+
+
+def test_sign_out_deletes_the_profile(temp_cache, shop, video):
+    profile = camera.profile_folder(video, shop)
+    profile.mkdir(parents=True)
+    (profile / "session.json").write_text("[]")
+    for _ in range(2):  # the second time there is nothing to delete
+        result = run_film(video, shop, "pass", "--sign-out")
+        assert result.returncode == 0, result.stderr
+        assert not profile.exists()
+    assert {path.name for path in video.iterdir()} == {"film"}
