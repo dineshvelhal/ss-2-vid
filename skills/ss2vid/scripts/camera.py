@@ -301,20 +301,23 @@ def _first_line(error: Exception) -> str:
 
 # ---------------------------------------------------------------- the command
 
-def film(shots: Callable[[Camera], None], address: str, *, dark: bool = False) -> None:
-    """Take the pictures and update the project: the folder above the one that holds film.py.
+def film(shots: Callable[[Camera], None], address: str, *, dark: bool = False,
+         project: str | Path | None = None) -> None:
+    """Take the pictures and update the project: by default, the folder above the one that holds film.py.
 
     ``film.py --sign-in`` opens a window to sign in to the app first, and ``--sign-out`` deletes that sign-in.
+    ``--keep FOLDER`` saves the pictures there and leaves the project alone.
     """
     parser = argparse.ArgumentParser(description="Take the pictures of this video again.")
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--sign-in", action="store_true", help="open a window to sign in to the app, before filming")
     options.add_argument("--sign-out", action="store_true", help="delete the saved sign-in")
+    options.add_argument("--keep", type=Path, metavar="FOLDER", help="save the pictures there, and leave the project alone")
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")  # older Windows consoles can't show every character
-    project = Path(shots.__code__.co_filename).resolve().parents[1]
+    project = Path(project or Path(shots.__code__.co_filename).resolve().parents[1]).resolve()
     profile = profile_folder(project, address)
     if args.sign_out:
         shutil.rmtree(profile, ignore_errors=True)
@@ -326,7 +329,7 @@ def film(shots: Callable[[Camera], None], address: str, *, dark: bool = False) -
         if args.sign_in:
             _sign_in(address, profile)
             return
-        unused = _film(shots, address, project, dark, profile if profile.is_dir() else None)
+        unused = _film(shots, address, project, dark, profile if profile.is_dir() else None, args.keep)
     except FilmError as e:
         print(f"Error: {e}\nNothing has changed in {project}.", file=sys.stderr)
         sys.exit(1)
@@ -334,11 +337,16 @@ def film(shots: Callable[[Camera], None], address: str, *, dark: bool = False) -
         for number, box in enumerate(boxes, start=1):
             if box:
                 print(f"{name}, step {number}: focus: [{box.x}, {box.y}, {box.w}, {box.h}]")
-    print(f"Done. The pictures are in {project}. Next, run ss2vid validate and ss2vid preview on its demo.yaml.")
+    if args.keep:
+        print(f"Done. The pictures are in {args.keep}. The project hasn't changed.")
+    else:
+        print(f"Done. The pictures are in {project}. Next, run ss2vid validate and ss2vid preview on its demo.yaml.")
 
 
 def _film(shots: Callable[[Camera], None], address: str, project: Path, dark: bool,
-          profile: Path | None) -> Boxes:
+          profile: Path | None, keep: Path | None) -> Boxes:
+    if keep and (keep / "demo.yaml").exists():
+        raise FilmError(f"{keep} is a video project, because it has a demo.yaml. Choose another folder for --keep.")
     with tempfile.TemporaryDirectory(prefix="ss2vid-film-", ignore_cleanup_errors=True) as folder:
         with open_browser(dark=dark, profile=profile) as page:
             from playwright.sync_api import Error
@@ -351,4 +359,7 @@ def _film(shots: Callable[[Camera], None], address: str, project: Path, dark: bo
             except Error as e:
                 last = list(camera.boxes)[-1] if camera.boxes else "the start"
                 raise FilmError(f"Filming stopped after {last}: {_first_line(e)}") from e
+        if keep:
+            shutil.copytree(folder, keep, dirs_exist_ok=True)
+            return camera.boxes
         return update_project(project, Path(folder), camera.boxes)

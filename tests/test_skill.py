@@ -40,3 +40,32 @@ def test_every_yaml_example_loads(tmp_path):
             ss2vid.load(config)
         except ss2vid.ConfigError as e:
             pytest.fail(f"{name}: {e}\n{text}")
+
+
+def test_frontmatter():
+    _, front, _ = (SKILL / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
+    fields = dict(line.split(": ", 1) for line in front.splitlines())
+    assert set(fields) == {"name", "description"}
+    assert fields["name"] == "ss2vid" == SKILL.name  # Copilot in VS Code ignores a skill whose folder has another name
+    assert 1 <= len(fields["description"]) <= 1024
+    assert ": " not in fields["description"]  # it would no longer be plain YAML text
+
+
+def test_skill_is_short():
+    assert len((SKILL / "SKILL.md").read_text(encoding="utf-8").splitlines()) < 200
+
+
+def test_links_exist():
+    links = [(file, link) for file in SKILL.rglob("*.md")
+             for link in re.findall(r"\]\(([^)#]+)", file.read_text(encoding="utf-8")) if "://" not in link]
+    assert links
+    for file, link in links:
+        target = (file.parent / link).resolve()
+        assert target.is_file() and target.is_relative_to(SKILL), f"{file.name} links to {link}"
+
+
+def test_python_examples_compile():
+    examples = code_blocks("python")
+    assert examples
+    for name, text in examples:
+        compile(text, name, "exec")

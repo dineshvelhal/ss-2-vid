@@ -436,3 +436,41 @@ def test_sign_out_deletes_the_profile(temp_cache, shop, video):
         assert result.returncode == 0, result.stderr
         assert not profile.exists()
     assert {path.name for path in video.iterdir()} == {"film"}
+
+
+# ---------------------------------------------------------------- looking around first
+
+def test_keep_leaves_the_project_alone(video, shop, tmp_path):
+    before, keep = sorted(video.rglob("*")), tmp_path / "look"
+    for _ in range(2):  # looking again replaces the pictures
+        result = run_film(video, shop, "pass", "--keep", str(keep))
+        assert result.returncode == 0, result.stderr
+        assert "focus: [200, 400, 600, 200]" in result.stdout
+    assert {path.name for path in keep.iterdir()} == {"01-home.png"}
+    assert [path for path in sorted(video.rglob("*")) if "__pycache__" not in path.parts] == before + [video / "film" / "film.py"]
+
+
+def test_keep_refuses_a_video_project(video, shop):
+    (video / "demo.yaml").write_text(CONFIG, encoding="utf-8")
+    result = run_film(video, shop, "pass", "--keep", str(video))
+    assert result.returncode == 1 and "demo.yaml" in result.stderr
+    assert not (video / "01-home.png").exists()
+
+
+def test_a_script_elsewhere_can_name_the_project(temp_cache, video, shop, tmp_path):
+    """So that looking around uses the same sign-in as filming, even before the project exists."""
+    project = tmp_path / "not made yet"
+    profile = camera.profile_folder(project, shop)
+    with browser(profile=profile) as page:
+        page.goto(f"{shop}/enter")
+        camera.save_cookies(page.context, profile)
+    script = video / "film" / "look.py"
+    script.write_text(f"""from camera import film
+def look(camera):
+    camera.open("/private")
+    camera.shoot("a.png", focus="text=Welcome")
+film(look, {shop!r}, project={str(project)!r})
+""", encoding="utf-8")
+    result = subprocess.run([sys.executable, str(script), "--keep", str(tmp_path / "look")], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "look" / "a.png").is_file() and not project.exists()
