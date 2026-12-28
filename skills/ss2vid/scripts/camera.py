@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import tempfile
-from contextlib import suppress
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import ss2vid
@@ -18,6 +21,20 @@ WINDOW, SCALE = (1920, 1080), 2
 PICTURE = (WINDOW[0] * SCALE, WINDOW[1] * SCALE)
 
 Boxes = dict[str, list[ss2vid.Box | None]]  # picture name -> a focus area for each step; empty: only the picture
+
+STILL = 0.5  # seconds without a change before a page counts as finished
+
+# Whether the page is still busy, and a description that changes when anything moves.
+LOOK = """() => {
+  const inWindow = e => { const r = e.getBoundingClientRect();
+    return r.width && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
+  const busy = document.readyState !== "complete" || document.fonts.status !== "loaded"
+    || [...document.images].some(i => !i.complete && inWindow(i))
+    || document.getAnimations().some(a => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
+  // Offset sizes ignore transforms, so an endless spinner doesn't count as a change.
+  const layout = [...document.querySelectorAll("body *")].map(e => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]);
+  return {busy, state: JSON.stringify([location.href, scrollX, scrollY, layout])};
+}"""
 
 
 class FilmError(Exception):
@@ -113,3 +130,145 @@ def _replace_all(new: Path, project: Path, names: list[str]) -> None:
             raise FilmError(f"{project / tried[-1]} can't be replaced. It may be open in another program. "
                             "Close it and try again.") from e
         raise
+
+
+# ---------------------------------------------------------------- the browser
+
+@contextmanager
+def open_browser(*, dark: bool = False) -> Iterator:
+    """A page in the installed Edge or Chrome, with an empty profile."""
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError:
+        raise FilmError("Filming needs Playwright. Run: pip install playwright") from None
+    with sync_playwright() as playwright:
+        for channel in ("msedge", "chrome"):
+            try:
+                browser = playwright.chromium.launch(channel=channel)
+                break
+            except Error:
+                continue
+        else:
+            raise FilmError("Filming needs Microsoft Edge or Google Chrome.")
+        try:
+            yield browser.new_page(viewport={"width": WINDOW[0], "height": WINDOW[1]}, device_scale_factor=SCALE,
+                                   color_scheme="dark" if dark else "light")
+        finally:
+            browser.close()
+
+
+class Camera:
+    """Takes the pictures. ``page`` is the ordinary Playwright page: use it to click, type and scroll."""
+
+    def __init__(self, page, address: str, folder: Path):
+        self.page, self.address, self.folder = page, address, folder
+        self.boxes: Boxes = {}
+
+    def open(self, path: str = "/") -> None:
+        """Open a page of the app, or a full address, and wait until it's still."""
+        from playwright.sync_api import Error
+        url = path if "://" in path else f"{self.address.rstrip('/')}/{path.lstrip('/')}"
+        try:
+            response = self.page.goto(url)
+        except Error as e:
+            raise FilmError(f"{url} can't be opened. Is the app running? ({_first_line(e)})") from e
+        if response and response.status >= 400:
+            raise FilmError(f"{url} answered with error {response.status}.")
+        self.settle()
+
+    def settle(self, seconds: float = 15) -> None:
+        """Wait until the page is still: loaded, drawn, and nothing moving except endless animations."""
+        from playwright.sync_api import Error
+        end, last, since = time.monotonic() + seconds, None, 0.0
+        while time.monotonic() < end:
+            try:
+                look = self.page.evaluate(LOOK)
+            except Error as e:
+                if "context was destroyed" not in str(e) and "navigat" not in str(e):
+                    raise
+                look = {"busy": True, "state": None}  # another page is opening
+            if look["busy"] or look["state"] != last:
+                last, since = look["state"], time.monotonic()
+            elif time.monotonic() - since >= STILL:
+                return
+            self.page.wait_for_timeout(100)
+        raise FilmError(f"The page is still changing after {seconds:g} seconds. If that's intended, such as for a progress "
+                        "bar, use shoot(..., wait=False).")
+
+    def shoot(self, name: str, focus=None, *, wait: bool = True, pad: float = 8) -> None:
+        """Take a picture of the window.
+
+        ``focus`` has an entry for each step of the scene: a selector or locator, a list of them for the area around all
+        of them, or None for a step to leave alone. Without ``focus``, only the picture is updated.
+        ``pad`` is the space around each area. ``wait=False`` takes the picture at once.
+        """
+        if Path(name).name != name or not name.endswith(".png"):
+            raise FilmError(f"{name} can't be used. Give the picture a plain name that ends in .png.")
+        if name in self.boxes:
+            raise FilmError(f"{name} is taken twice. Give each picture its own name.")
+        if wait:
+            self.settle()
+        entries = [] if focus is None else focus if isinstance(focus, (list, tuple)) else [focus]
+        boxes = [None if entry is None else self._box(name, entry, pad) for entry in entries]
+        self.page.screenshot(path=self.folder / name)
+        self.boxes[name] = boxes
+        print(f"  {name}", flush=True)
+
+    def _box(self, name: str, entry, pad: float) -> ss2vid.Box:
+        targets = entry if isinstance(entry, (list, tuple)) else [entry]
+        if not targets:
+            raise FilmError(f"{name}: a focus area is empty. Use None for a step without one.")
+        return picture_box(*(self._rect(name, target) for target in targets), pad=pad)
+
+    def _rect(self, name: str, target) -> dict:
+        locator = self.page.locator(target) if isinstance(target, str) else target
+        found = locator.count()
+        if not found:
+            raise FilmError(f"{name}: {target} isn't on the page.")
+        if found > 1:
+            raise FilmError(f"{name}: {target} matches {found} things. Choose one, for example by adding >> nth=0.")
+        rect = locator.bounding_box() if locator.is_visible() else None
+        if not rect:
+            raise FilmError(f"{name}: {target} is hidden.")
+        if (rect["x"] >= WINDOW[0] or rect["y"] >= WINDOW[1] or rect["x"] + rect["width"] <= 0
+                or rect["y"] + rect["height"] <= 0):
+            raise FilmError(f"{name}: {target} is outside the window. Scroll to it first.")
+        return rect
+
+
+def _first_line(error: Exception) -> str:
+    return (str(error).strip().splitlines() or [type(error).__name__])[0]
+
+
+# ---------------------------------------------------------------- the command
+
+def film(shots: Callable[[Camera], None], address: str, *, dark: bool = False) -> None:
+    """Take the pictures and update the project: the folder above the one that holds film.py."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")  # older Windows consoles can't show every character
+    project = Path(shots.__code__.co_filename).resolve().parents[1]
+    try:
+        unused = _film(shots, address, project, dark)
+    except FilmError as e:
+        print(f"Error: {e}\nNothing has changed in {project}.", file=sys.stderr)
+        sys.exit(1)
+    for name, boxes in unused.items():
+        for number, box in enumerate(boxes, start=1):
+            if box:
+                print(f"{name}, step {number}: focus: [{box.x}, {box.y}, {box.w}, {box.h}]")
+    print(f"Done. The pictures are in {project}. Next, run ss2vid validate and ss2vid preview on its demo.yaml.")
+
+
+def _film(shots: Callable[[Camera], None], address: str, project: Path, dark: bool) -> Boxes:
+    with tempfile.TemporaryDirectory(prefix="ss2vid-film-", ignore_cleanup_errors=True) as folder:
+        with open_browser(dark=dark) as page:
+            from playwright.sync_api import Error
+            camera = Camera(page, address, Path(folder))
+            print("Filming.", flush=True)
+            try:
+                shots(camera)
+            except Error as e:
+                last = list(camera.boxes)[-1] if camera.boxes else "the start"
+                raise FilmError(f"Filming stopped after {last}: {_first_line(e)}") from e
+        return update_project(project, Path(folder), camera.boxes)
