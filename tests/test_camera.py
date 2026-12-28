@@ -198,6 +198,8 @@ PAGES = {
         document.getElementById("sales").style.width = `${300 + n++ % 50}px` }, 50)</script>""",
 }
 
+PAGES["/links"] = """<style>body { margin: 0 } a { display: block; height: 100px; background-color: blue }
+    a:visited { background-color: red }</style><a href="/">Shop</a>"""
 PAGES["/enter"] = "<p>You are signed in</p>"
 WELCOME, SIGN_IN = "<p>Welcome</p>", '<form><input type="password" aria-label="Password"></form>'
 
@@ -474,3 +476,18 @@ film(look, {shop!r}, project={str(project)!r})
     result = subprocess.run([sys.executable, str(script), "--keep", str(tmp_path / "look")], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "look" / "a.png").is_file() and not project.exists()
+
+
+def test_links_visited_earlier_look_new(shop, tmp_path):
+    """Looking around or signing in first must not colour the links in the pictures."""
+    profile, colours = tmp_path / "profile", []
+    for _ in range(2):
+        with browser(profile=profile) as page:
+            page.goto(f"{shop}/links")
+            page.screenshot(path=tmp_path / "links.png")
+            with Image.open(tmp_path / "links.png") as picture:
+                colours.append(picture.convert("RGB").getpixel((20, 20)))
+            page.click("a")
+            page.get_by_text("Sales").wait_for()
+            page.wait_for_timeout(1500)  # the browser writes its history a little later
+    assert colours[0] == colours[1]

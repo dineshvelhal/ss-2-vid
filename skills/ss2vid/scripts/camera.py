@@ -151,6 +151,9 @@ def open_browser(*, dark: bool = False, profile: Path | None = None, visible: bo
         look["no_viewport"] = True
     else:
         look.update(viewport={"width": WINDOW[0], "height": WINDOW[1]}, device_scale_factor=SCALE)
+        for name in ("History", "History-journal", "Visited Links") if profile else ():
+            with suppress(OSError):  # else links opened earlier have another colour in the pictures
+                (profile / "Default" / name).unlink()
     with sync_playwright() as playwright:
         for channel in ("msedge", "chrome"):
             options = {"channel": channel, "headless": not visible}

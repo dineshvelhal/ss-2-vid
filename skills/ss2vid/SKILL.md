@@ -28,7 +28,9 @@ and ask before installing or downloading anything. The story can be agreed meanw
 1. Read its documentation, then its routes and pages. Look for what it's for, who uses it, and what a user achieves with it.
 2. Find out how to run it, whether it has made-up data, and whether it needs a sign-in. Ask only what the project doesn't tell you.
 3. Look at it running, with your own browser tool or as described in [filming.md](references/filming.md#look-around-first). Don't save
-   anything in the user's project yet. If it needs a sign-in, the user signs in.
+   anything in the user's project yet.
+4. If it needs a sign-in, open the sign-in window, and ask the user to sign in and to check the story in the same message. Say that the
+   story comes from the code. Once they have signed in, look at the pages before filming, and tell them if something doesn't fit.
 
 ## 3. Agree the story
 
@@ -43,7 +45,7 @@ Propose the video as a table:
 Above it, say in a line each:
 
 - who the video is for, and what they should do or feel at the end. If the request can be read in two ways, say which you chose.
-- about how long it will be: 2.5 spoken words a second, plus a second for each step
+- about how long it will be: 3 spoken words a second, plus a second for each step
 - which data will be on screen, and whether it's made up
 - anything you will click that changes the app's data, or "nothing"
 
@@ -126,7 +128,7 @@ Suggest adding `*.mp4`, `*.srt` and `preview/` to the project's `.gitignore`. Do
 ## Changing a video later
 
 - **Words, effects or colours:** edit `demo.yaml` and render again. Unchanged narration isn't generated again. No filming.
-- **The app looks different:** start the app and run `python film/film.py`. It replaces the pictures and focus areas, and keeps the
+- **The app looks different:** start the app and run `python film/film.py`, after `--sign-in` if the sign-in has expired. It replaces the pictures and focus areas, and keeps the
   narration, effects and comments. Then check as in step 6.
 - **A new step on a picture:** add it to `demo.yaml` first, then its entry to `focus` in `film.py`, and film.
 - **A new picture:** add it to `film.py` and film, then add its scene to `demo.yaml`.

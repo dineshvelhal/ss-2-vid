@@ -32,7 +32,9 @@ Start the app, then run `python film/film.py`. If anything goes wrong, nothing i
 | `camera.settle()` | Only waits. `settle(seconds=60)` waits longer than the usual 15. |
 | `camera.page` | Click, type and scroll with the ordinary [Playwright page](https://playwright.dev/python/docs/api/class-page). |
 
-`shoot` has two options. `pad=8` is the space around each focus area, in page pixels. `wait=False` takes the picture at once, for something in
+`shoot` has two options. `pad=8` is the space around each focus area, in page pixels. The video draws its highlight about 8 pixels outside
+that, so among close neighbours, such as the rows of a table or a field beside its label, use `pad=0` or a small negative number, down to about
+`-8`. It applies to every area of the picture. `wait=False` takes the picture at once, for something in
 progress such as a progress bar.
 
 "Still" means that images and fonts are loaded and nothing has moved for half a second. The helper can't know that data is still on its way, so after
@@ -52,7 +54,8 @@ folder.
 Each must match one visible thing inside the window. Prefer ids, labels and roles from the code, which survive a redesign.
 
 **Many elements are much wider than what you see in them,** such as a form, a heading or a paragraph that spans the page. Choose the field, the
-button or a list of the visible parts instead. A printed area more than about 3000 wide is a hint.
+button or a list of the visible parts instead. A printed area more than about 3000 wide is a hint. When text has no element of its own, use the smallest
+element around it, or a list of its neighbours.
 
 ### After filming
 
@@ -91,7 +94,9 @@ they do, so run it in the background, or with a long time limit. Later filming u
 
 - It is kept outside the project, in the folder that the command prints. `--sign-out` deletes it. Offer that when the video is finished.
 - Use the same `address` for signing in and filming: `localhost` and `127.0.0.1` count as different apps.
-- "asks to sign in again" means that it has expired. Run `--sign-in` again.
+- "asks to sign in again" means that it has expired. Run `--sign-in` again. Many local apps forget everyone when they restart, so keep the app
+  running from the sign-in until the filming is done.
+- The command ends by saying where the sign-in is kept. Without that line, it was cut short: run it again.
 - Some apps keep the sign-in only for one tab (in session storage), and some sign-in pages refuse automated browsers. Then ask the user for the
   screenshots: a 1920x1080 window at 2x scaling, with the browser's developer tools.
 

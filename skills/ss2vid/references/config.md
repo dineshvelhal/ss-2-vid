@@ -114,7 +114,7 @@ Everything follows the length of the narration, so there is seldom a reason to s
 - a step or title card without narration: 3 seconds, after any movement
 - between scenes: a crossfade of 0.5 seconds
 
-For a rough length, count 2.5 words a second, and add a second for each step.
+For a rough length, count 3 words a second, and add a second for each step.
 
 Extra time for a picture that needs a longer look:
 
@@ -133,7 +133,7 @@ voice: { engine: silent }
 
 | Warning | What to do |
 |---|---|
-| the zoom was reduced to keep the picture sharp | With a 3840x2160 picture it's harmless: the area is very small. Include a little more around it, or leave it. Otherwise film the picture at full size. |
+| the zoom was reduced to keep the picture sharp | With a 3840x2160 picture it's harmless, whatever the message advises: the area is very small. Include a little more around it, or leave it. Otherwise film the picture at full size. |
 | the subtitle covers part of the focus area | Set `position`, choose a smaller focus area, scroll the page before filming, or hide the subtitle. |
 | the logo covers part of the focus area | Move the logo to another corner. |
 | doesn't have the video's 16:9 shape | Film it again with the helper, or accept the coloured border. |
