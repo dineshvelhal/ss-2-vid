@@ -83,6 +83,12 @@ scenes:
     focus: [696, 719, 1952, 1217]
     effect: highlight
 
+  # The skill for coding assistants, in skills/ss2vid. A title card, because it runs outside the app that film.py films.
+  - title: "Let your assistant start it"
+    tagline: "The ss2vid SKILL for coding assistants"
+    say: "Have a web app? With the S S 2 vid Agent Skill, your coding assistant takes the screenshots and writes the first config file for you."
+    subtitle: { text: "Have a web app? With the ss2vid Agent Skill, your coding assistant takes the screenshots and writes the first config file for you." }
+
   - title: "Your turn"
     tagline: "Take a few screenshots and run ss2vid"
     say: "Now make your own."
