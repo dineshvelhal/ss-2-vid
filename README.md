@@ -2,15 +2,16 @@
 
 Turn screenshots into a narrated product demo video: smooth zooms, highlights, subtitles, title cards and a logo.
 Make and edit your videos in the ss2vid app, a Streamlit app that opens in your browser. Everything runs on your own
-computer. Your screenshots and narration never leave it. No need for a paid LLM service, because the voice is generated
-locally.
+computer. ss2vid never sends your screenshots or narration anywhere. No need for a paid LLM service, because the voice is
+generated locally.
 
 This one-minute video was made with ss2vid itself:
 
 https://github.com/user-attachments/assets/1930325b-4411-431b-9df1-eb8aa3deb54f
 
 Each video is described in a plain text config file, which the app writes for you. You can also edit that file yourself
-and use the [command line](#without-the-app) or [Python](#use-it-from-python).
+and use the [command line](#without-the-app) or [Python](#use-it-from-python). Or
+[let your coding assistant make the video](#let-your-coding-assistant-make-it).
 
 > 💡 Developed and tested on Windows 11 with Python 3.12. It needs Python 3.11 or later. Other systems are untested.
 
@@ -67,6 +68,42 @@ Your projects and videos are kept in `examples/`, one folder each. Git ignores t
 login, so it only accepts connections from your own computer.
 
 For more about the app, including how to keep projects in another folder, see [demo-app/README.md](demo-app/README.md).
+
+## Let your coding assistant make it
+
+With the ss2vid skill, a coding assistant such as Claude Code or GitHub Copilot makes the video of your web app for you. It reads the
+app's code and documentation, looks at it running, and proposes a story: the scenes, the narration and the effects. **You correct the
+story first.** Then it takes the screenshots, writes `demo.yaml`, checks the result and makes the video. When your app changes, one
+command takes the screenshots again.
+
+Get the skill, and copy it to your assistant's folder. To update it later, delete `ss-2-vid` and do the same again.
+
+```powershell
+git clone --depth 1 https://github.com/dineshvelhal/ss-2-vid
+```
+
+For Claude Code:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills"
+Copy-Item -Recurse -Force ss-2-vid\skills\ss2vid "$HOME\.claude\skills\"
+```
+
+For GitHub Copilot:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.copilot\skills"
+Copy-Item -Recurse -Force ss-2-vid\skills\ss2vid "$HOME\.copilot\skills\"
+```
+
+Then open your own app's folder in the assistant and ask, for example: "Make a demo video of this app for new customers." The assistant
+installs what it needs, after asking you. You need Python 3.11 or later, and Microsoft Edge or Google Chrome.
+
+- **Privacy:** ss2vid runs on your computer, but your assistant may not. If it runs in the cloud, it receives the code, screenshots and
+  narration it works with.
+- **Sign-in:** if your app needs one, you sign in yourself in a window that opens. The assistant never needs your password.
+- **Web apps only.** For other apps, take the screenshots yourself, and ask the assistant for the rest.
+- Tried with Claude. Not tested with GitHub Copilot yet.
 
 ## Sharp screenshots
 
@@ -196,7 +233,9 @@ pytest
 cd demo-app; python -m pytest
 ```
 
+Tests that open a browser are skipped without Playwright (`pip install playwright`) and Edge or Chrome.
+
 ## Licences
 
-This repository has no licence yet. The Kokoro voice add-on requires two GPL-3.0 packages, which matters if you distribute
+ss2vid is available under the [MIT licence](LICENSE). The Kokoro voice add-on requires two GPL-3.0 packages, which matters if you distribute
 an application with the voice built in. See [docs/licences.md](docs/licences.md).

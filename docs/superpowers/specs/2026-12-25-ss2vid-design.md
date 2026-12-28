@@ -26,7 +26,7 @@ The repo also contains a small Streamlit app. It demonstrates the library by run
 
 - Vertical video, languages other than English, background music
 - Moving cursor, click ripples, finding focus areas by OCR, drafting configs with a vision model
-- Capturing screenshots or driving a live app
+- Capturing screenshots or driving a live app in the library. [A skill for coding assistants](2026-12-27-assistant-skill-design.md) does this outside it.
 - In the app: uploading, reordering or cropping screenshots, or drawing focus boxes
 - Hosting the app or running it for many users
 
