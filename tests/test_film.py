@@ -82,6 +82,22 @@ def test_update_adds_a_picture_that_is_new(folders):
     assert (sample / "b.png").read_bytes() == (taken / "b.png").read_bytes()
 
 
+def test_update_leaves_a_picture_made_by_hand_alone(folders, monkeypatch):
+    sample, taken = folders
+    monkeypatch.setattr(film, "BY_HAND", {"b.png"})
+    before = contents(sample)
+    film.update_sample(sample, taken, {"a.png": BOXES["a.png"]})
+    after = contents(sample)
+    assert after["a.png"] == (taken / "a.png").read_bytes() and after["b.png"] == before["b.png"]
+    assert after["demo.yaml"] == before["demo.yaml"].replace(b"[1, 2, 30, 40]", b"[100, 200, 300, 400]")
+
+
+def test_every_picture_of_the_sample_is_filmed_or_made_by_hand():
+    script = Path(film.__file__).read_text(encoding="utf-8")
+    pictures = {scene.image.name for scene in film.ss2vid.load(film.SAMPLE / "demo.yaml").scenes if scene.image}
+    assert {name for name in pictures if f'camera.shoot("{name}"' not in script} == film.BY_HAND
+
+
 def small_picture(taken, boxes):
     Image.new("RGB", (1920, 1080)).save(taken / "b.png")
 

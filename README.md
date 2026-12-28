@@ -7,7 +7,7 @@ generated locally.
 
 This one-minute video was made with ss2vid itself:
 
-https://github.com/user-attachments/assets/1930325b-4411-431b-9df1-eb8aa3deb54f
+https://github.com/user-attachments/assets/a28cfb16-a004-419e-9214-62f5d995e919
 
 Each video is described in a plain text config file, which the app writes for you. You can also edit that file yourself
 and use the [command line](#without-the-app) or [Python](#use-it-from-python). Or

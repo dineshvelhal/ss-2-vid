@@ -22,6 +22,7 @@ SAMPLE = HERE.parent
 APP = HERE.parents[2] / "demo-app"
 WINDOW, SCALE = (1920, 1080), 2
 PICTURE = (WINDOW[0] * SCALE, WINDOW[1] * SCALE)
+BY_HAND = {"13-assistant.png"}  # pictures in demo.yaml that aren't filmed, and stay as they are
 
 PROBLEM = '[data-testid="stException"], [data-testid="stAlertContentError"]'  # how the app shows an error
 MESSAGE = '[data-testid="stExceptionMessage"], [data-testid="stMarkdownContainer"]'  # the words in it
@@ -101,6 +102,8 @@ def _set_focus(project: ss2vid.Project, boxes: Boxes) -> None:
         if scene.image is None:
             continue
         name = scene.image.name
+        if name in BY_HAND:
+            continue
         if name not in boxes:
             raise FilmError(f"Scene {number} of demo.yaml uses {name}, which isn't filmed. Add it to film.py.")
         unused.discard(name)

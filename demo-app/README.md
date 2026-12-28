@@ -69,22 +69,3 @@ tests/                  AppTest smoke tests
 2. In `.streamlit/config.toml`, set `primaryColor` and the other colours under `[theme.light]` and `[theme.dark]`.
 3. Change `static/home_banner.html`, and the steps in `app_pages/home/home_page.py`, for your own home page.
 
-## Add a page
-
-With Claude Code, run `/add-page <title>`. To do it by hand:
-
-1. Create `app_pages/<section>/<name>_page.py`:
-   ```python
-   import logging
-   import streamlit as st
-   from lib import icons
-   from lib.st_lib import page_header
-
-   LOG = logging.getLogger("<name>_page")
-   page_header("My Page", icons.HOME_ICON, "Optional caption")
-   ...
-   ```
-2. In `app_pages/menu.py`, define it with `st.Page(...)` and add it to `menu_pages()`.
-3. Add its path to `PAGES` in `tests/test_smoke.py`.
-
-To remove a page, run `/remove-page <title>`.
